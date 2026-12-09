@@ -1,6 +1,8 @@
 # SMART Patient App
 
 A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it.
+[Link]([https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site](https://fantacherjoy.github.io/Smart-App-HL7/))
+
 
 ## Files
 
