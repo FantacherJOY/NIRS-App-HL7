@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NIRS Record App</title>
+  <title>Non-invasive Respiratory Support Record</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -26,29 +26,16 @@
       color: var(--text);
       background: var(--page);
     }
-    main { max-width: 78rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+    main { max-width: 96rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
     h1 { font-size: 1.6rem; margin: 0; line-height: 1.25; }
     .tagline { margin: 0.15rem 0 1rem; color: var(--muted); font-size: 0.9375rem; }
     #signed-out { max-width: 42rem; }
-    /* Patient banner: one row across the top, with sign out at the right. */
-    .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2rem; padding: 0.85rem 1.25rem; }
-    .banner h2 { margin: 0; }
-    .banner .identity { flex: 1 1 28rem; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
-    /* Two columns on a wide screen: sandbox data on the left, the record and rules on the right. */
-    .columns { display: grid; gap: 0 1.25rem; align-items: start; }
-    @media (min-width: 62rem) { .columns { grid-template-columns: 1fr 1fr; } }
-    /* Key values: one tile per measure, large number first. */
-    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem; }
-    .tiles > p { grid-column: 1 / -1; margin: 0; }
-    .tile { border: 1px solid var(--border); border-radius: 8px; padding: 0.7rem 0.85rem; background: var(--page); }
-    .tile-label { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
-    .tile-value { display: block; font-size: 1.75rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
-    .tile-value.missing { font-size: 1.05rem; font-weight: 600; color: var(--muted); padding: 0.4rem 0; }
-    .tile-note { display: block; font-size: 0.8125rem; color: var(--muted); }
-    .group-title { margin: 0.75rem 0 0.75rem; }
-    .triple { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 0 1.25rem; align-items: start; }
-    .rox-value { font-size: 1.75rem; font-weight: 700; margin: 0.25rem 0; font-variant-numeric: tabular-nums; }
-    #rox-note { margin: 0.25rem 0; font-weight: 600; }
+    /* Three columns on a wide screen: patient profile, the record, the guideline check. */
+    .workspace { display: grid; gap: 0 1.25rem; align-items: start; }
+    @media (min-width: 64rem) { .workspace { grid-template-columns: 16rem minmax(0, 1fr) minmax(0, 1fr); } }
+    .profile .identity { grid-template-columns: 1fr; gap: 0.7rem; }
+    .profile .identity div:first-child dd { font-size: 1.3rem; font-weight: 700; }
+    .profile-actions { margin: 1.25rem 0 0; }
     .column { min-width: 0; }
     .column-title {
       margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 600; color: var(--muted);
@@ -153,8 +140,8 @@
 </head>
 <body>
   <main>
-    <h1 id="page-title">NIRS Record</h1>
-    <p class="tagline">Non-invasive respiratory support record and guideline check. Synthetic data only. Not for clinical use.</p>
+    <h1 id="page-title">Non-invasive Respiratory Support Record</h1>
+    <p class="tagline">Therapy record and guideline check for clinicians. Synthetic data only. Not for clinical use.</p>
 
     <section id="signed-out" class="card" aria-labelledby="signed-out-heading">
       <h2 id="signed-out-heading">Sign in</h2>
@@ -168,27 +155,23 @@
     <p id="loading" class="status" role="status" hidden>Loading the patient record…</p>
 
     <div id="record" hidden>
-      <section class="card banner" aria-labelledby="identity-heading">
-        <h2 id="identity-heading">Patient</h2>
-        <dl class="identity">
-          <div><dt>Name</dt><dd id="name"></dd></div>
-          <div><dt>Gender</dt><dd id="gender"></dd></div>
-          <div><dt>Birth date</dt><dd id="birth-date"></dd></div>
-          <div><dt>Age</dt><dd id="age"></dd></div>
-        </dl>
-        <a href="./" id="sign-out" class="button button-danger">Sign out</a>
-      </section>
-
-      <section class="card" aria-labelledby="key-heading">
-        <h2 id="key-heading">Latest respiratory values</h2>
-        <div id="key-values" class="tiles"><p class="status">Loading respiratory data…</p></div>
-      </section>
-
-      <div class="columns">
+      <div class="workspace">
+        <aside class="column">
+          <section class="card profile" aria-labelledby="identity-heading">
+            <h2 id="identity-heading">Patient profile</h2>
+            <dl class="identity">
+              <div><dt>Name</dt><dd id="name"></dd></div>
+              <div><dt>Gender</dt><dd id="gender"></dd></div>
+              <div><dt>Birth date</dt><dd id="birth-date"></dd></div>
+              <div><dt>Age</dt><dd id="age"></dd></div>
+            </dl>
+            <p class="profile-actions"><a href="./" id="sign-out" class="button button-danger">Sign out</a></p>
+          </section>
+        </aside>
         <div class="column">
           <section class="card" aria-labelledby="nirs-heading">
-            <h2 id="nirs-heading">NIRS record</h2>
-            <p class="status">Record the non-invasive respiratory support for this patient. The choices come from the NIRS ontology. Nothing is saved to the sandbox.</p>
+            <h2 id="nirs-heading">Non-invasive respiratory support record</h2>
+            <p class="status">Record the non-invasive respiratory support for this patient. The choices come from a published ontology for this therapy. Nothing is saved to the sandbox.</p>
             <form id="nirs-form" class="nirs-form">
             <fieldset>
               <legend>Therapy</legend>
@@ -233,7 +216,7 @@
                 <input id="nirs-rr" type="number" min="1" max="80" step="1">
               </label>
             </fieldset>
-            <p class="form-actions"><button type="submit" class="button share-button">Build NIRS record</button></p>
+            <p class="form-actions"><button type="submit" class="button share-button">Build record</button></p>
           </form>
             <p id="nirs-status" class="status" role="status"></p>
             <div id="nirs-output" hidden>
@@ -245,19 +228,11 @@
               </details>
             </div>
           </section>
-
-          <section class="card" aria-labelledby="rox-heading">
-            <h2 id="rox-heading">ROX index</h2>
-            <p class="status">ROX = (SpO2 ÷ FiO2) ÷ respiratory rate. It previews the planned dynamic decision support. It is not part of the NIRS ontology.</p>
-            <p id="rox-value" class="rox-value">Not calculated</p>
-            <p id="rox-note"></p>
-            <p id="rox-used" class="status"></p>
-          </section>
         </div>
         <div class="column">
           <section class="card" aria-labelledby="rules-heading">
             <h2 id="rules-heading">Guideline check</h2>
-            <p class="status">These rules come from the NIRS ontology. The app checks them against this patient's data. This is a demonstration on synthetic data. It is not medical advice.</p>
+            <p class="status">The app checks them against this patient's data. This is a demonstration on synthetic data.</p>
             <p id="rules-status" class="status" role="status">Waiting for patient data…</p>
             <h3 class="sub">Rules that apply</h3>
             <ul id="rules-fired" class="conditions"></ul>
@@ -269,6 +244,14 @@
               <summary id="rules-na-title">Rules that do not apply</summary>
               <ul id="rules-na" class="conditions"></ul>
             </details>
+          </section>
+
+          <section class="card" aria-labelledby="rox-heading">
+            <h2 id="rox-heading">ROX index</h2>
+            <p class="status">ROX = (SpO2 ÷ FiO2) ÷ respiratory rate. </p>
+            <p id="rox-value" class="rox-value">Not calculated</p>
+            <p id="rox-note"></p>
+            <p id="rox-used" class="status"></p>
           </section>
         </div>
       </div>
@@ -301,7 +284,7 @@
         </section>
 
         <section class="card" aria-labelledby="conditions-heading">
-          <h2 id="conditions-heading">Conditions used by the NIRS rules</h2>
+          <h2 id="conditions-heading">Conditions used by the rules</h2>
           <p id="conditions-status" class="status" role="status">Loading conditions…</p>
           <ul id="conditions-list" class="conditions" hidden></ul>
         </section>
@@ -314,18 +297,12 @@
         <div id="summary-lists" hidden>
           <h3>Problems</h3>
           <ul id="problems"></ul>
-          <h3>Allergies</h3>
-          <ul id="allergies"></ul>
-          <h3>Medications</h3>
-          <ul id="medications"></ul>
-          <h3>Immunizations</h3>
-          <ul id="immunizations"></ul>
         </div>
       </section>
 
       <section class="card" aria-labelledby="share-heading">
         <h2 id="share-heading">SMART Health Link</h2>
-        <p class="status">Creates a SMART Health Link for the patient summary. The NIRS record is included when one has been built. The encrypted file is hosted on the public SHL demo server.</p>
+        <p class="status">Creates a SMART Health Link for the patient summary. The respiratory support record is included when one has been built. The encrypted file is hosted on the public SHL demo server.</p>
         <p><button id="share" type="button" class="button share-button" disabled>Create health link</button></p>
         <p id="share-status" class="status" role="status"></p>
         <textarea id="share-link" hidden readonly aria-label="SMART Health Link"></textarea>
@@ -336,6 +313,7 @@
 
     <p id="error" class="error" role="alert" hidden></p>
   </main>
+  <script src="./nirs-ontology.js"></script>
   <script>
     // LOINC codes for the vital signs card. Respiratory values have their own list below.
     var LOINC = {
@@ -359,21 +337,22 @@
     // The latest respiratory values for this patient. Later parts of the app read this.
     var respiratory = {};
 
-    // ---- NIRS ontology vocabulary ----
-    // Source: NIRS-Ontology.owl, https://github.com/vsubbian/NIRS-Ontology
-    // "cls" is the ontology class name. "snomed" and "loinc" are the codes the
-    // ontology maps that class to (its hasOntoCode annotation). A class with no
-    // SNOMED or LOINC mapping carries the ontology coding only.
-    var ONTOLOGY = "http://www.semanticweb.org/fantacher/ontologies/2025/1/nirs";
+    // ---- Codes for the respiratory support record ----
+    // Standard codes only: SNOMED CT ("snomed") and LOINC ("loinc"). These are the
+    // codes this page writes into FHIR resources. A term with neither is sent as text.
+    // The choice of terms comes from the NIRS ontology,
+    // https://github.com/vsubbian/NIRS-Ontology
+    // "cls" is a short name the rules use. It is never sent in a FHIR resource.
+    // The three codes marked "added" are not in the ontology's published mapping.
     var SNOMED = "http://snomed.info/sct";
     var UCUM = "http://unitsofmeasure.org";
 
     var NIRS = {
       // Ontology branch: Therapy > TherapyType. "fields" lists the settings each type uses.
       therapyTypes: [
-        { cls: "HFNC", label: "High flow nasal cannula (HFNC)", snomed: "426854004", fields: ["flow", "fio2"] },
+        { cls: "HFNC", label: "High flow nasal cannula (HFNC)", snomed: "1259025002", fields: ["flow", "fio2"] }, // added
         { cls: "HighFlowMask", label: "High flow mask oxygen therapy", fields: ["flow", "fio2"] },
-        { cls: "CPAP", label: "Continuous positive airway pressure (CPAP)", fields: ["peep", "fio2"] },
+        { cls: "CPAP", label: "Continuous positive airway pressure (CPAP)", snomed: "47545007", fields: ["peep", "fio2"] }, // added
         { cls: "BiPAP", label: "Bilevel positive airway pressure (BiPAP)", fields: ["ipap", "epap", "fio2"] }
       ],
       // Ontology branch: Therapy > Device.
@@ -396,22 +375,22 @@
         { cls: "Asthma", label: "Asthma", snomed: "195967001" },
         { cls: "PulmonaryEdema", label: "Pulmonary edema", snomed: "19242006" },
         { cls: "CongestiveHeartFailure", label: "Congestive heart failure", snomed: "42343007" },
-        { cls: "ObesityHypoventilationSyndrome", label: "Obesity hypoventilation syndrome" },
+        { cls: "ObesityHypoventilationSyndrome", label: "Obesity hypoventilation syndrome", snomed: "190966007" }, // added
         { cls: "ObstructiveSleepApnea(OSA)", label: "Obstructive sleep apnea", snomed: "78275009" },
         { cls: "NeuromuscularDisorders", label: "Neuromuscular disorder" },
         { cls: "Sepsis", label: "Sepsis", snomed: "91302008" },
         { cls: "SepticShock", label: "Septic shock", snomed: "76571007" }
       ],
       // Ontology branch: Therapy > Parameters, plus the two bedside values.
-      // "prop" is the ontology data property. "unit" is the UCUM unit code.
+      // "unit" is the UCUM unit code.
       parameters: {
-        flow: { cls: "OxygenFlowRate", prop: "hasOxygenFlowRate", label: "Oxygen flow rate", snomed: "427081008", loinc: "3151-8", unit: "L/min" },
-        fio2: { cls: "FiO2", prop: "hasFiO2Value", label: "Fraction of inspired oxygen (FiO2)", loinc: "3150-0", unit: "%" },
-        ipap: { cls: "IPAP", prop: "hasIPAPValue", label: "Inspiratory positive airway pressure (IPAP)", unit: "cm[H2O]" },
-        epap: { cls: "EPAP", prop: "hasEPAPValue", label: "Expiratory positive airway pressure (EPAP)", snomed: "699113009", unit: "cm[H2O]" },
-        peep: { cls: "PEEP", prop: "hasPEEPValue", label: "Positive end expiratory pressure (PEEP)", snomed: "250854009", unit: "cm[H2O]" },
-        spo2: { prop: "hasSpO2Value", label: "Oxygen saturation (SpO2)", loinc: "59408-5", unit: "%" },
-        rr: { cls: "SpontaneousRespiratoryRate", prop: "hasRespiratoryRate", label: "Respiratory rate", loinc: "9279-1", unit: "/min" }
+        flow: { cls: "OxygenFlowRate", label: "Oxygen flow rate", snomed: "427081008", loinc: "3151-8", unit: "L/min" },
+        fio2: { cls: "FiO2", label: "Fraction of inspired oxygen (FiO2)", loinc: "3150-0", unit: "%" },
+        ipap: { cls: "IPAP", label: "Inspiratory positive airway pressure (IPAP)", unit: "cm[H2O]" },
+        epap: { cls: "EPAP", label: "Expiratory positive airway pressure (EPAP)", snomed: "699113009", unit: "cm[H2O]" },
+        peep: { cls: "PEEP", label: "Positive end expiratory pressure (PEEP)", snomed: "250854009", unit: "cm[H2O]" },
+        spo2: { label: "Oxygen saturation (SpO2)", loinc: "59408-5", unit: "%" },
+        rr: { cls: "SpontaneousRespiratoryRate", label: "Respiratory rate", loinc: "9279-1", unit: "/min" }
       }
     };
 
@@ -611,36 +590,6 @@
         { label: "S/F ratio", text: sf.text, date: sf.date }
       ];
 
-      // Key value tiles at the top of the page. A missing value says so in words.
-      var tiles = [
-        tile("SpO2", respiratory.spo2), tile("Respiratory rate", respiratory.rr), tile("FiO2", respiratory.fio2),
-        tile("PaCO2", respiratory.paco2),
-        { label: "P/F ratio", value: pf.value, note: pf.value === undefined ? pf.text.replace("Not calculated. ", "") : formatDate(pf.date) },
-        { label: "S/F ratio", value: sf.value, note: sf.value === undefined ? sf.text.replace("Not calculated. ", "") : formatDate(sf.date) }
-      ];
-      function tile(label, item) {
-        return { label: label, value: item ? (item.value + " " + item.unit).trim() : undefined, note: item ? formatDate(item.date) : "" };
-      }
-      var holder = document.getElementById("key-values");
-      holder.textContent = "";
-      tiles.forEach(function (t) {
-        var box = document.createElement("div");
-        box.className = "tile";
-        var label = document.createElement("span");
-        label.className = "tile-label";
-        label.textContent = t.label;
-        var value = document.createElement("span");
-        value.className = t.value === undefined ? "tile-value missing" : "tile-value";
-        value.textContent = t.value === undefined ? (/ratio/.test(t.label) ? "Not calculated" : "Not recorded") : t.value;
-        var note = document.createElement("span");
-        note.className = "tile-note";
-        note.textContent = t.note;
-        box.appendChild(label);
-        box.appendChild(value);
-        box.appendChild(note);
-        holder.appendChild(box);
-      });
-
       var body = document.getElementById("resp-body");
       body.textContent = "";
       rows.forEach(function (r) {
@@ -766,13 +715,15 @@
     }
 
     // Requests nothing. Turns one vocabulary item into a FHIR CodeableConcept.
-    // The first coding is the ontology class, when the ontology has one. A SNOMED or LOINC coding
-    // follows when the ontology maps the class to one.
+    // Only standard codes are sent: SNOMED CT, LOINC, or both. A term with no
+    // standard code is sent as plain text, which FHIR allows.
     function concept(item) {
-      var coding = item.cls ? [{ system: ONTOLOGY, code: item.cls, display: item.label }] : [];
+      var coding = [];
       if (item.snomed) coding.push({ system: SNOMED, code: item.snomed });
       if (item.loinc) coding.push({ system: "http://loinc.org", code: item.loinc });
-      return { coding: coding, text: item.label };
+      var result = { text: item.label };
+      if (coding.length) result.coding = coding;
+      return result;
     }
 
     // Requests nothing. Reads a number input. Returns null when it is empty.
@@ -886,35 +837,7 @@
     }
 
     // ---- Guideline check ----
-    // The SWRL rules from NIRS-Ontology.owl, written as data. Each rule has:
-    //   n     the rule number in the ontology file
-    //   when  the conditions, all of which must hold
-    //   then  what the ontology infers
-    // Condition kinds:
-    //   ["indication", class]         hasIndication
-    //   ["therapy", class or "any"]   hasTherapyType
-    //   [fact, operator, number]      a data property compared to a threshold
-    // Rule 10 is left out. Its conditions can never hold together.
-    var RULES = [
-      { n: 1, when: [["indication", "Sepsis"], ["pf", ">=", 241], ["therapy", "any"]], then: "Outcome: avoiding intubation" },
-      { n: 2, when: [["indication", "AcuteRespiratoryDistress"], ["pf", ">=", 200], ["pf", "<=", 300], ["peep", ">=", 5]], then: "Recommended therapy: CPAP" },
-      { n: 3, when: [["indication", "COPD"], ["fio2", ">=", 0.40]], then: "Recommended therapy: BiPAP" },
-      { n: 4, when: [["indication", "COPD"], ["fio2", ">", 0.60]], then: "Outcome: weaning failure" },
-      { n: 5, when: [["indication", "COVID19"], ["age", ">=", 75]], then: "Outcome: weaning failure" },
-      { n: 6, when: [["indication", "CongestiveHeartFailure"], ["rr", ">", 25], ["spo2", "<", 90]], then: "Recommended therapy: a NIRS modality" },
-      { n: 7, when: [["indication", "NeuromuscularDisorders"]], then: "Recommended therapy: a NIRS modality" },
-      { n: 8, when: [["indication", "ObesityHypoventilationSyndrome"]], then: "Recommended therapy: CPAP" },
-      { n: 9, when: [["indication", "ObesityHypoventilationSyndrome"], ["paco2", ">", 45], ["therapy", "CPAP"]], then: "Recommended therapy: BiPAP" },
-      { n: 11, when: [["indication", "Pneumonia"], ["spo2", "<", 90], ["flow", ">", 10], ["rr", ">", 25]], then: "Recommended therapy: HFNC" },
-      { n: 12, when: [["therapy", "BiPAP"], ["epap", "<=", 4], ["duration", ">=", 35]], then: "Outcome: weaning successful" },
-      { n: 13, when: [["therapy", "BiPAP"], ["duration", ">", 24]], then: "Outcome: intubation required" },
-      { n: 14, when: [["pf", "<=", 200], ["therapy", "HFNC"], ["timing", "<=", 3]], then: "Outcome: avoiding intubation" },
-      { n: 15, when: [["ipap", ">", 20], ["epap", ">", 10]], then: "Outcome: intubation required" },
-      { n: 16, when: [["fio2", "<=", 0.40], ["peep", "<=", 8]], then: "Outcome: weaning successful" },
-      { n: 17, when: [["pf", "<", 100]], then: "Outcome: intubation required" },
-      { n: 18, when: [["sf", "<", 264]], then: "Outcome: intubation required" }
-    ];
-
+    // The rules themselves are in nirs-ontology.js.
     // Plain names for the facts the rules read, with the ontology property beside each.
     var FACT_NAMES = {
       pf: "P/F ratio", sf: "S/F ratio", fio2: "FiO2 (as a fraction)", spo2: "SpO2", rr: "respiratory rate",
@@ -990,7 +913,7 @@
     function describeCondition(condition, facts) {
       var kind = condition[0];
       if (kind === "indication") return "indication is " + indicationLabel(condition[1]);
-      if (kind === "therapy") return condition[1] === "any" ? "a NIRS therapy is recorded" : "therapy type is " + condition[1];
+      if (kind === "therapy") return condition[1] === "any" ? "a therapy is recorded" : "therapy type is " + condition[1];
       var value = facts[kind];
       var shown = value === undefined || value === null ? "not recorded" : value;
       return FACT_NAMES[kind] + " " + condition[1] + " " + condition[2] + " (value: " + shown + ")";
@@ -1037,8 +960,8 @@
         "Rules that do not apply (" + lists.na.length + ")";
       renderRox(facts);
       document.getElementById("rules-status").textContent = nirsRecord
-        ? "Checked " + RULES.length + " rules with the NIRS record and the sandbox data."
-        : "Checked " + RULES.length + " rules with the sandbox data only. Build a NIRS record to check more.";
+        ? "Checked " + RULES.length + " rules with the record and the sandbox data."
+        : "Checked " + RULES.length + " rules with the sandbox data only. Build a record to check more.";
     }
 
     // Requests nothing. ROX index = (SpO2 / FiO2 as a fraction) / respiratory rate.
@@ -1192,7 +1115,7 @@
       });
       runGuidelineCheck();
       if (conditions.length === 0) {
-        status.textContent = "None of the conditions named in the NIRS rules is on file for this sandbox patient. " +
+        status.textContent = "None of the conditions named in the rules is on file for this sandbox patient. " +
           "That does not mean the patient is free of them.";
         return;
       }
@@ -1356,23 +1279,16 @@
       var id = client.patient.id;
       return Promise.all([
         search(client, "Condition", id),
-        search(client, "AllergyIntolerance", id),
-        search(client, "MedicationRequest", id),
-        search(client, "Immunization", id),
         search(client, "Observation", id)
       ]).then(function (rows) {
+        // Allergies, medications and immunizations are not read. The app has no
+        // scope for them, because the respiratory support record does not use them.
         summary = {
           patient: patient,
           problems: rows[0],
-          allergies: rows[1],
-          medications: rows[2],
-          immunizations: rows[3],
-          results: rows[4]
+          results: rows[1]
         };
         fillList("problems", summary.problems, function (item) { return codeText(item.code); });
-        fillList("allergies", summary.allergies, function (item) { return codeText(item.code); });
-        fillList("medications", summary.medications, medicationName);
-        fillList("immunizations", summary.immunizations, function (item) { return codeText(item.vaccineCode); });
         document.getElementById("summary-status").hidden = true;
         document.getElementById("summary-lists").hidden = false;
         document.getElementById("share").disabled = false;
@@ -1450,7 +1366,7 @@
       box.value = viewer;
       drawQr(viewer);
       status.textContent = "Scan this code, or copy the link. " +
-        (nirsRecord ? "The NIRS record is included." : "No NIRS record was built, so none is included.");
+        (nirsRecord ? "The respiratory support record is included." : "No respiratory support record was built, so none is included.");
     }
 
     function drawQr(text) {
@@ -1469,9 +1385,6 @@
       var patient = JSON.parse(JSON.stringify(data.patient));
       var entries = [entry(patient)];
       var problems = data.problems.map(entry);
-      var allergies = data.allergies.map(entry);
-      var medications = data.medications.map(entry);
-      var immunizations = data.immunizations.map(entry);
       var results = data.results.map(entry);
       // The NIRS record, when one was built. Copies are used so that subject and
       // partOf can point inside this document (urn:uuid) and not at the sandbox.
@@ -1488,7 +1401,7 @@
           return entry(copy);
         });
       }
-      entries = entries.concat(problems, allergies, medications, immunizations, results, nirsProcedures, nirsValues);
+      entries = entries.concat(problems, results, nirsProcedures, nirsValues);
 
       var composition = {
         resourceType: "Composition",
@@ -1497,19 +1410,32 @@
         subject: { reference: "urn:uuid:" + patient.id },
         date: new Date().toISOString(),
         title: "International Patient Summary",
-        author: [{ display: "NIRS Record App" }],
+        author: [{ display: "Non-invasive Respiratory Support Record" }],
         section: [
           section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
-          section("Medications", "10160-0", medications),
-          section("Immunizations", "11369-6", immunizations),
+          notAsked("Allergies and intolerances", "48765-2"),
+          notAsked("Medications", "10160-0"),
           section("Results", "30954-2", results)
         ]
       };
       // Two extra sections carry the NIRS record: the therapy, then its settings and bedside values.
       if (nirsRecord) {
-        composition.section.push(section("Non-invasive respiratory support", "47519-4", nirsProcedures));
-        composition.section.push(section("Respiratory support settings and bedside values", "8716-3", nirsValues));
+        var therapySection = section("Non-invasive respiratory support", "47519-4", nirsProcedures);
+        var valuesSection = section("Respiratory support settings and bedside values", "8716-3", nirsValues);
+        // Each section also carries a short readable text, so a viewer can show
+        // the record even when it cannot draw these resources itself.
+        therapySection.text = narrative([
+          "Non-invasive respiratory support record",
+          "Therapy type: " + nirsRecord.type.label,
+          "Device: " + (nirsRecord.device ? nirsRecord.device.label : "Not recorded"),
+          "Indication: " + (nirsRecord.indication ? nirsRecord.indication.label : "Not recorded"),
+          "Started: " + nirsRecord.start
+        ]);
+        valuesSection.text = narrative(nirsRecord.observations.map(function (observation) {
+          return observation.code.text + ": " + observation.valueQuantity.value + " " + observation.valueQuantity.unit;
+        }));
+        composition.section.push(therapySection);
+        composition.section.push(valuesSection);
       }
       entries.unshift(entry(composition));
 
@@ -1519,6 +1445,14 @@
         timestamp: new Date().toISOString(),
         entry: entries
       };
+    }
+
+    // Requests nothing. Builds a FHIR Narrative: one line of text per item.
+    function narrative(lines) {
+      var html = lines.map(function (line) {
+        return "<p>" + String(line).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</p>";
+      }).join("");
+      return { status: "generated", div: '<div xmlns="http://www.w3.org/1999/xhtml">' + html + "</div>" };
     }
 
     function entry(resource) {
@@ -1534,6 +1468,20 @@
         section.emptyReason = { text: "No information available" };
       }
       return section;
+    }
+
+    // Requests nothing. A summary section the app did not ask the server about.
+    // "notasked" is a standard FHIR reason. It says the list is empty because
+    // nobody asked, not because the patient has none.
+    function notAsked(title, code) {
+      return {
+        title: title,
+        code: loinc(code, title),
+        emptyReason: {
+          coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: "notasked", display: "Not Asked" }],
+          text: "Not requested by this app"
+        }
+      };
     }
 
     function loinc(code, display) {
