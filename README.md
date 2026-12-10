@@ -2,7 +2,7 @@
 
 A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it. It also shows a results table (height, blood pressure, respiratory rate, heart rate, HDL, LDL) and past conditions.
 
-Deployed page link: [Smart-App-HL7](https://github.com/FantacherJOY/NIRS-App-HL7)
+Deployed page link: [Smart-App-HL7](https://fantacherjoy.github.io/NIRS-App-HL7/)
 
 ## Files
 
