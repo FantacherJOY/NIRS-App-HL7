@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in | NIRS Record App</title>
+  <title>Sign in | Non-invasive Respiratory Support Record</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
 </head>
 <body>
@@ -38,7 +38,8 @@
       clientId: "my_web_app",
       // launch/patient asks the sandbox to let the clinician choose a patient.
       // Procedure.read is new. The app reads oxygen and respiratory procedures.
-      scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read patient/Procedure.read",
+      // The app asks only for the four resource types it uses.
+      scope: "launch/patient openid fhirUser patient/Patient.read patient/Condition.read patient/Observation.read patient/Procedure.read",
       // Must be this app's index.html. fhir-client turns the relative URL
       // into the full GitHub Pages URL before sending it.
       redirectUri: "index.html",
