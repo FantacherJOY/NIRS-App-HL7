@@ -1,33 +1,30 @@
-# SMART Patient App
+# NIRS Record App
 
-A patient-facing SMART on FHIR app for GitHub Pages. The patient signs in against the SMART Health IT R4 sandbox. The app builds an International Patient Summary from that record and can create a SMART Health Link for it. It also shows a results table (height, blood pressure, respiratory rate, heart rate, HDL, LDL) and past conditions.
+A clinician-facing SMART on FHIR app for non-invasive respiratory support (NIRS). The clinician signs in, chooses a patient and records the NIRS therapy with terms from a published NIRS ontology. The app then checks the ontology's guideline rules against the patient's data.
 
-Deployed page link: [Smart-App-HL7](https://fantacherjoy.github.io/NIRS-App-HL7/)
+Deployed app: [https://fantacherjoy.github.io/NIRS-App-HL7/](https://fantacherjoy.github.io/NIRS-App-HL7/)
+
+## Launch instructions
+
+1. Open [https://fantacherjoy.github.io/NIRS-App-HL7/launch.html](https://fantacherjoy.github.io/NIRS-App-HL7/launch.html).
+2. The page sends you to the SMART Health IT R4 sandbox. You do not need the SMART Launcher website.
+3. The launch mode is provider standalone. Choose any practitioner on the sandbox sign-in screen and continue.
+4. Choose a patient. Search for **MDCalc Test**. This patient has the most complete respiratory data.
+5. Approve the requested access.
+6. The sandbox returns you to the app.
+
+There are no settings to enter. The client ID, scopes and redirect address are already in `launch.html`.
+
+A successful launch shows the patient profile, the respiratory support record form and the guideline check.
+
+To try the main feature, choose **Pneumonia** in Step 1. Enter an SpO2 of 88, a respiratory rate of 30, an FiO2 of 60 and an oxygen flow rate of 15. The page recommends high flow nasal cannula through Rule 11. Then choose a therapy type and a start time in Step 2 and select **Build record**.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | App home and OAuth redirect target. Shows your details, recent results, past conditions, an International Patient Summary, and can create a SMART Health Link. |
-| `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
-| `health.html` | Static hosting smoke check. |
-| `.nojekyll` | Serves the files as-is on GitHub Pages. |
-| `README.md` | Publishing instructions and how to sign in. |
-
-## Publish and verify
-
-1. Put these files, including `.nojekyll`, at the root of a GitHub project repository and push them to `main`.
-2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, then **main** and **/(root)**. Save.
-3. After deployment, open `launch.html` and sign in as a patient. The app opens `index.html` and shows the summary sections. **Create health link** encrypts the summary, hosts it on the public [SHL demo API](https://api.vaxx.link), and shows a QR code you can scan right away.
-
-| Page | Default GitHub Pages URL |
-| --- | --- |
-| App, after sign-in | `https://<owner>.github.io/<repo>/` |
-| Health check | `https://<owner>.github.io/<repo>/health.html` |
-| Patient sign-in | `https://<owner>.github.io/<repo>/launch.html` |
-
-These URLs assume a project site with the default domain. A repository named `<owner>.github.io` publishes at `https://<owner>.github.io/`, with the file paths directly under that root. [GitHub Pages setup](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
-
-## Patient sign-in
-
-`launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The scope includes `patient/Patient.read` plus the summary resources (AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation). The sandbox does not implement `Patient/$summary`, so `index.html` assembles the [International Patient Summary](https://hl7.org/fhir/uv/ips/) in the browser. **Create health link** encrypts that document and hosts it on the public [SHL demo API](https://api.vaxx.link), then builds a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) you can scan in the [viewer](https://viewer.tcpdev.org/). [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
+| `launch.html` | Starts the SMART sign-in. Calls `FHIR.oauth2.authorize()`. |
+| `index.html` | The app. Completes sign-in with `FHIR.oauth2.ready()`, reads FHIR data and shows the NIRS views. |
+| `nirs-ontology.js` | The guideline rules from the ontology, in two lists: therapy type rules and outcome rules. Data only. |
+| `health.html` | A static page that confirms hosting works. |
+| `.nojekyll` | Tells GitHub Pages to serve the files as they are. |
