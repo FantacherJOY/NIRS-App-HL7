@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Non-invasive Respiratory Support Record</title>
+  <title>Non-invasive Respiratory Support</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
@@ -126,7 +126,11 @@
     .conditions li:last-child { border-bottom: 0; }
     .condition-name { display: block; font-weight: 600; }
     .conditions .date { display: block; }
-    .rox-value { font-size: 1.6rem; font-weight: 700; color: var(--primary-dark); }
+    /* The recommendation is the main result, so it stands out from the other cards. */
+    .highlight { border: 2px solid var(--primary-dark); }
+    .highlight .band { background: var(--primary-dark); color: #fff; font-size: 1rem; text-align: center; }
+    .highlight .conclusion { font-size: 1.3rem; line-height: 1.25; }
+    .rox-value { font-size: 1.1rem; font-weight: 700; color: var(--primary-dark); }
 
     /* Form */
     .nirs-form fieldset {
@@ -274,7 +278,7 @@
               </form>
 
               <section id="nirs-output" class="card" aria-labelledby="nirs-heading" hidden>
-                <h3 id="nirs-heading" class="band">Non-invasive respiratory support record</h3>
+                <h3 id="nirs-heading" class="band">Respiratory assessment record</h3>
                 <dl id="nirs-therapy" class="pairs"></dl>
                 <h4 class="band">Settings and measured values</h4>
                 <dl id="nirs-values" class="pairs"></dl>
@@ -286,7 +290,7 @@
             </div>
 
             <div class="column">
-              <section class="card" aria-labelledby="recommendation-heading">
+              <section class="card highlight" aria-labelledby="recommendation-heading">
                 <h3 id="recommendation-heading" class="band">Recommendation</h3>
                 <ul id="recommendations" class="results-list" aria-live="polite"></ul>
               </section>
@@ -1292,7 +1296,6 @@
         if (r.risk) li.className = "risk";
         li.appendChild(textNode("span", r.kind === "therapy" ? "Therapy type" : "Outcome", "note"));
         li.appendChild(textNode("span", r.conclusion, "conclusion"));
-        li.appendChild(textNode("span", "Rule " + r.n, "note"));
         list.appendChild(li);
       });
     }
@@ -1707,7 +1710,7 @@
       });
     }
 
-    var SHARE_TITLE = "Non-invasive respiratory support record";
+    var SHARE_TITLE = "Respiratory assessment record";
 
     // Requests nothing. Builds the shared FHIR document from the record only:
     // the patient's name, gender and birth date, the indication, the therapy and the
