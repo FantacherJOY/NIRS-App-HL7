@@ -14,17 +14,18 @@ var THERAPY_RULES = [
 ];
 
 // These rules conclude hasOutcome. They say what may happen to the patient.
+// "wording" is the text the page shows when the guideline is softer than the class name.
+// Rule 14 is set aside. It needs the time respiratory failure was detected.
 var OUTCOME_RULES = [
   { n: 1, when: [["indication", "Sepsis"], ["pf", ">=", 241], ["therapy", "any"]], hasOutcome: "AvoidingIntubation" },
   { n: 4, when: [["indication", "COPD"], ["fio2", ">", 0.60]], hasOutcome: "WeaningFailure" },
   { n: 5, when: [["indication", "COVID19"], ["age", ">=", 75]], hasOutcome: "WeaningFailure" },
   { n: 12, when: [["therapy", "BiPAP"], ["epap", "<=", 4], ["duration", ">=", 35]], hasOutcome: "WeaningSuccessful" },
   { n: 13, when: [["therapy", "BiPAP"], ["duration", ">", 24]], hasOutcome: "IntubationRequired" },
-  { n: 14, when: [["pf", "<=", 200], ["therapy", "HFNC"], ["timing", "<=", 3]], hasOutcome: "AvoidingIntubation" },
   { n: 15, when: [["ipap", ">", 20], ["epap", ">", 10]], hasOutcome: "IntubationRequired" },
   { n: 16, when: [["fio2", "<=", 0.40], ["peep", "<=", 8]], hasOutcome: "WeaningSuccessful" },
   { n: 17, when: [["pf", "<", 100]], hasOutcome: "IntubationRequired" },
-  { n: 18, when: [["sf", "<", 264]], hasOutcome: "IntubationRequired" }
+  { n: 18, when: [["sf", "<", 264]], hasOutcome: "IntubationRequired", wording: "Higher likelihood of intubation" }
 ];
 
 var RULES = THERAPY_RULES.concat(OUTCOME_RULES);
