@@ -7,7 +7,6 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    /* One main color (navy) and one warning color (red). Everything else is neutral. */
     :root {
       --text: #1f2937;
       --muted: #556070;
@@ -37,7 +36,6 @@
       background: var(--surface); border-bottom: 1px solid var(--border); padding: 0.7rem 1.25rem;
     }
     .topbar h1 { font-size: 1.25rem; margin: 0; color: var(--primary-dark); }
-    .topbar p { margin: 0; color: var(--muted); font-size: 0.9rem; }
     .topbar .button { margin-left: auto; }
 
     /* Left menu and page area */
@@ -146,8 +144,8 @@
     .nirs-form .form-actions { margin: 1.1rem 0 0.75rem; }
 
     /* Buttons and messages */
-    .button { font: inherit; font-weight: 600; cursor: pointer; }
     .button {
+      font: inherit; font-weight: 600; cursor: pointer;
       display: inline-block; padding: 0.5rem 1.1rem; border: 1px solid var(--primary); border-radius: 3px;
       text-decoration: none; background: #fff; color: var(--primary);
     }
@@ -292,7 +290,7 @@
             <div class="column">
               <section class="card highlight" aria-labelledby="recommendation-heading">
                 <h3 id="recommendation-heading" class="band">Recommendation</h3>
-                <ul id="recommendations" class="results-list" aria-live="polite"></ul>
+                <ul id="recommendations" class="results-list" aria-live="polite"><li class="note">Build the record first.</li></ul>
               </section>
 
               <section class="card" aria-labelledby="pf-heading">
@@ -394,7 +392,7 @@
   </div>
   <script src="./nirs-ontology.js?v=3"></script>
   <script>
-    // LOINC codes for the vital signs card. Respiratory values have their own list below.
+    // LOINC codes for the vital signs card.
     var LOINC = {
       bpPanel: "85354-9",
       hr: "8867-4",
@@ -402,8 +400,7 @@
       diastolic: "8462-4"
     };
 
-    // LOINC codes for the respiratory status card. Each one matches a data
-    // property in the NIRS ontology, named in the comment beside it.
+    // LOINC codes for the respiratory values, with the matching NIRS ontology property.
     var RESP = {
       spo2Pulse: "59408-5", // hasSpO2Value, by pulse oximetry
       spo2: "2708-6",       // hasSpO2Value, arterial
@@ -413,14 +410,8 @@
       paco2: "2019-8",      // hasPaCO2Value
       ph: "2744-1"          // hasPHValue
     };
-    // The latest respiratory values for this patient. Later parts of the app read this.
-    var respiratory = {};
 
-    // ---- Codes for the respiratory support record ----
-    // Standard codes only: SNOMED CT ("snomed") and LOINC ("loinc"). These are the
-    // codes this page writes into FHIR resources. A term with neither is sent as text.
-    // The choice of terms comes from the NIRS ontology,
-    // https://github.com/vsubbian/NIRS-Ontology
+    // Terms from the NIRS ontology, https://github.com/vsubbian/NIRS-Ontology
     // "cls" is a short name the rules use. It is never sent in a FHIR resource.
     // The three codes marked "added" are not in the ontology's published mapping.
     var SNOMED = "http://snomed.info/sct";
@@ -428,21 +419,19 @@
     var ICD10 = ["http://hl7.org/fhir/sid/icd-10-cm", "http://hl7.org/fhir/sid/icd-10"];
 
     var NIRS = {
-      // Ontology branch: Therapy > TherapyType. "fields" lists the settings each type uses.
+      // "fields" lists the settings each type uses.
       therapyTypes: [
         { cls: "HFNC", label: "High flow nasal cannula (HFNC)", snomed: "1259025002", fields: ["flow", "fio2"] }, // added
         { cls: "HighFlowMask", label: "High flow mask oxygen therapy", fields: ["flow", "fio2"] },
         { cls: "CPAP", label: "Continuous positive airway pressure (CPAP)", snomed: "47545007", fields: ["peep", "fio2"] }, // added
         { cls: "BiPAP", label: "Bilevel positive airway pressure (BiPAP)", fields: ["ipap", "epap", "fio2"] }
       ],
-      // Ontology branch: Therapy > Device.
       devices: [
         { cls: "Optiflow", label: "Optiflow" },
         { cls: "Vapotherm", label: "Vapotherm" },
         { cls: "Oximizer", label: "Oximizer" },
         { cls: "PAPMachine", label: "PAP machine" }
       ],
-      // Only the indications that a rule in nirs-ontology.js names.
       // "icd10" is used only to recognize a Condition that the server stores in ICD-10.
       // Each entry covers the codes below it, so "J44" also matches "J44.9".
       indications: [
@@ -455,7 +444,6 @@
         { cls: "NeuromuscularDisorders", label: "Neuromuscular disorder", icd10: ["G12", "G14", "G61.0", "G70", "G71", "G72"] },
         { cls: "Sepsis", label: "Sepsis", snomed: "91302008", icd10: ["A40", "A41"] }
       ],
-      // Ontology branch: Therapy > Parameters, plus the values measured at the bedside.
       // "unit" is the UCUM unit code. "unitText" is the plain form people read.
       parameters: {
         flow: { cls: "OxygenFlowRate", label: "Oxygen flow rate", snomed: "427081008", loinc: "3151-8", unit: "L/min" },
@@ -473,6 +461,8 @@
     // The id of the patient the clinician chose, and the record built from the form.
     var patientId = "";
     var currentPatient = null;
+    // The latest sandbox value of each respiratory measure.
+    var respiratory = {};
     // The patient's active sandbox Conditions that a rule names, by short name.
     var sandboxIndications = {};
     var nirsRecord = null;
@@ -516,11 +506,7 @@
       var button = this;
       button.disabled = true;
       createHealthLink()
-        .catch(function (error) {
-          var status = document.getElementById("share-status");
-          status.className = "error";
-          status.textContent = errorText(error);
-        })
+        .catch(function (error) { showStatus("share-status", errorText(error), true); })
         .then(function () { button.disabled = false; });
     });
 
@@ -530,27 +516,11 @@
       });
     });
 
-    // Requests nothing. Turns sharing on or off and removes an older link, so the
-    // link always matches the record on the page.
-    function resetShare(ready, message) {
-      var status = document.getElementById("share-status");
-      document.getElementById("share").disabled = !ready;
-      document.getElementById("share-result").hidden = true;
-      status.className = "status";
+    // ---- Small helpers for the page ----
+    function showStatus(id, message, isError) {
+      var status = document.getElementById(id);
+      status.className = isError ? "error" : "status";
       status.textContent = message;
-    }
-
-    function showPatient(patient) {
-      var name = formatName(patient);
-      document.getElementById("loading").hidden = true;
-      document.getElementById("signed-out").hidden = true;
-      document.getElementById("record").hidden = false;
-      document.getElementById("menu").hidden = false;
-      document.getElementById("sign-out").hidden = false;
-      document.getElementById("name").textContent = name;
-      document.getElementById("gender").textContent = formatGender(patient.gender);
-      document.getElementById("birth-date").textContent = formatDate(patient.birthDate);
-      document.getElementById("age").textContent = formatAge(patient.birthDate);
     }
 
     function showError(message) {
@@ -563,91 +533,147 @@
       return error && error.message ? error.message : String(error);
     }
 
-    // Requests: GET Observation?patient=<signed-in patient id>&code=<the LOINC codes above>.
-    // The patient id comes from the authorized client, never a hardcoded value.
-    // Reads: every page of results (pageLimit 0) flattened into one list of Observations.
-    // The student should see: the "Vital signs" table filled in, an empty-state
-    // message if the sandbox patient has none, or a plain-language error if the search fails.
+    function textNode(tag, text, className) {
+      var node = document.createElement(tag);
+      node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+
+    // Adds one table row. Each cell is [text, class name].
+    function addRow(body, label, cells) {
+      var tr = document.createElement("tr");
+      var th = textNode("th", label);
+      th.scope = "row";
+      tr.appendChild(th);
+      cells.forEach(function (cell) { tr.appendChild(textNode("td", cell[0], cell[1])); });
+      body.appendChild(tr);
+      return tr;
+    }
+
+    // Makes one list item with a name and smaller lines below it.
+    function listItem(name, lines) {
+      var li = document.createElement("li");
+      li.appendChild(textNode("span", name, "condition-name"));
+      lines.forEach(function (line) { li.appendChild(textNode("span", line, "date")); });
+      return li;
+    }
+
+    // Turns sharing on or off and removes an older link, so the link always
+    // matches the record on the page.
+    function resetShare(ready, message) {
+      document.getElementById("share").disabled = !ready;
+      document.getElementById("share-result").hidden = true;
+      showStatus("share-status", message);
+    }
+
+    function showPatient(patient) {
+      ["loading", "signed-out"].forEach(function (id) { document.getElementById(id).hidden = true; });
+      ["record", "menu", "sign-out"].forEach(function (id) { document.getElementById(id).hidden = false; });
+      document.getElementById("name").textContent = formatName(patient);
+      document.getElementById("gender").textContent = formatGender(patient.gender);
+      document.getElementById("birth-date").textContent = formatDate(patient.birthDate);
+      document.getElementById("age").textContent = formatAge(patient.birthDate);
+    }
+
+    // ---- FHIR requests ----
+    // Every search uses the id of the patient chosen at sign-in and reads all pages.
+    // A failed search shows an error in its own card. The rest of the page still works.
+    function search(client, type, codes, statusId, problem, show) {
+      var url = type + "?patient=" + encodeURIComponent(client.patient.id);
+      if (codes) {
+        url += "&code=" + encodeURIComponent(codes.map(function (code) { return "http://loinc.org|" + code; }).join(","));
+      }
+      return client.request(url + "&_count=100", { pageLimit: 0, flat: true })
+        .then(function (resources) { show(Array.isArray(resources) ? resources : []); })
+        .catch(function (error) { showStatus(statusId, problem + " (" + errorText(error) + ")", true); });
+    }
+
     function loadObservations(client) {
-      var codes = [LOINC.bpPanel, LOINC.hr, LOINC.systolic, LOINC.diastolic]
-        .map(function (code) { return "http://loinc.org|" + code; })
-        .join(",");
-      var url = "Observation?patient=" + encodeURIComponent(client.patient.id) +
-        "&code=" + encodeURIComponent(codes) + "&_count=100";
-
-      return client.request(url, { pageLimit: 0, flat: true })
-        .then(function (observations) {
-          renderResults(Array.isArray(observations) ? observations : []);
-        })
-        .catch(function (error) {
-          var status = document.getElementById("results-status");
-          status.className = "error";
-          status.textContent = "We could not load vital signs right now. " +
-            "The patient details above are still correct. Please try again later. (" + errorText(error) + ")";
-        });
+      return search(client, "Observation", Object.values(LOINC), "results-status",
+        "We could not load vital signs right now. The patient details above are still correct. Please try again later.",
+        renderResults);
     }
 
-    // ---- Respiratory status ----
-    // Requests: GET Observation?patient=<chosen patient id>&code=<the RESP codes>.
-    // Reads: every page of results flattened into one list of Observations.
-    // The clinician should see the latest value and date for each measure,
-    // "Not recorded" for a missing one, or an error in this card only.
     function loadRespiratory(client) {
-      var codes = Object.keys(RESP)
-        .map(function (key) { return "http://loinc.org|" + RESP[key]; })
-        .join(",");
-      var url = "Observation?patient=" + encodeURIComponent(client.patient.id) +
-        "&code=" + encodeURIComponent(codes) + "&_count=100";
-
-      return client.request(url, { pageLimit: 0, flat: true })
-        .then(function (observations) {
-          renderRespiratory(Array.isArray(observations) ? observations : []);
-        })
-        .catch(function (error) {
-          var status = document.getElementById("resp-status");
-          status.className = "error";
-          status.textContent = "We could not load respiratory data right now. " +
-            "The rest of the record is still shown. (" + errorText(error) + ")";
-        });
+      return search(client, "Observation", Object.values(RESP), "resp-status",
+        "We could not load respiratory data right now. The rest of the record is still shown.", renderRespiratory);
     }
 
-    // Requests nothing. Returns { value, unit, date, resource } for the latest Observation
-    // with one of the given LOINC codes, or null when none has a number.
+    function loadConditions(client) {
+      return search(client, "Condition", null, "conditions-status",
+        "We could not load conditions right now. The rest of the record is still shown. Please try again later.",
+        renderConditions);
+    }
+
+    function loadProcedures(client) {
+      return search(client, "Procedure", null, "proc-status", "We could not load procedures right now.", renderProcedures);
+    }
+
+    // ---- Reading FHIR resources ----
+    // Reads a date such as effectiveDateTime, else effectivePeriod.start. "name" is
+    // effective, performed, onset or abatement. Returns "" when there is none.
+    function fhirDate(resource, name) {
+      if (!resource) return "";
+      var period = resource[name + "Period"];
+      return resource[name + "DateTime"] || (period && period.start) || resource.issued || "";
+    }
+
+    function newestFirst(resources, name) {
+      return resources.slice().sort(function (a, b) {
+        return (Date.parse(fhirDate(b, name)) || 0) - (Date.parse(fhirDate(a, name)) || 0);
+      });
+    }
+
+    // True when an Observation or a component has one of these LOINC codes.
+    function hasCode(item, codes) {
+      var codings = item && item.code && Array.isArray(item.code.coding) ? item.code.coding : [];
+      return codings.some(function (c) { return codes.indexOf(c.code) !== -1; });
+    }
+
+    function latest(observations, codes) {
+      return newestFirst(observations.filter(function (o) { return hasCode(o, codes); }), "effective")[0] || null;
+    }
+
+    // Returns the latest Observation that has a number, or null.
     function latestValue(observations, codes) {
-      var matches = observations
-        .filter(function (o) {
-          return codes.some(function (code) { return hasCode(o, code); }) &&
-            o.valueQuantity && typeof o.valueQuantity.value === "number";
-        })
-        .sort(function (a, b) { return (Date.parse(resultDate(b)) || 0) - (Date.parse(resultDate(a)) || 0); });
-      if (!matches.length) return null;
-      var q = matches[0].valueQuantity;
-      return { value: q.value, unit: q.unit || q.code || "", date: resultDate(matches[0]), resource: matches[0] };
+      var found = latest(observations.filter(function (o) {
+        return o.valueQuantity && typeof o.valueQuantity.value === "number";
+      }), codes);
+      if (!found) return null;
+      var q = found.valueQuantity;
+      return { value: q.value, unit: q.unit || q.code || "", date: fhirDate(found, "effective"), resource: found };
     }
 
-    // Requests nothing. FiO2 can be stored as a percent (50) or a fraction (0.5).
-    // Returns the fraction, so 50 becomes 0.5.
+    function codeText(codeable) {
+      if (!codeable) return "";
+      if (codeable.text) return codeable.text;
+      var coding = (codeable.coding || [])[0];
+      return (coding && (coding.display || coding.code)) || "";
+    }
+
+    // ---- Patient Data: respiratory measurements ----
+    // FiO2 can be stored as a percent (50) or a fraction (0.5). Returns the fraction.
     function fio2Fraction(value) {
       return value > 1 ? value / 100 : value;
     }
 
-    // Requests nothing. Divides a by FiO2 only when both exist and were measured
-    // within one hour of each other. Returns { text, date }. The text says why
-    // when the ratio cannot be calculated. It never guesses a missing value.
+    // Divides a value by FiO2 only when both were measured within one hour.
+    // Otherwise the text says why. A missing value is never guessed.
     function ratio(top, fio2, topName) {
-      if (!top && !fio2) return { text: "Not calculated. " + topName + " and FiO2 are not recorded.", date: "" };
-      if (!top) return { text: "Not calculated. " + topName + " is not recorded.", date: "" };
-      if (!fio2) return { text: "Not calculated. FiO2 is not recorded.", date: "" };
-      var gap = Math.abs(Date.parse(top.date) - Date.parse(fio2.date));
-      if (isNaN(gap) || gap > 60 * 60 * 1000) {
-        return { text: "Not calculated. " + topName + " and FiO2 were measured more than one hour apart.", date: "" };
+      var reason = "";
+      if (!top && !fio2) reason = topName + " and FiO2 are not recorded.";
+      else if (!top) reason = topName + " is not recorded.";
+      else if (!fio2) reason = "FiO2 is not recorded.";
+      else if (!(Math.abs(Date.parse(top.date) - Date.parse(fio2.date)) <= 60 * 60 * 1000)) {
+        reason = topName + " and FiO2 were measured more than one hour apart.";
       }
+      if (reason) return { text: "Not calculated. " + reason, date: "" };
       var number = Math.round(top.value / fio2Fraction(fio2.value));
       return { text: String(number), date: top.date, value: number };
     }
 
-    // Requests nothing. Saves the sandbox values in the "respiratory" variable for
-    // the form and the guideline check, then fills the respiratory table.
+    // Saves the sandbox values for the form and the rules, then fills the table.
     function renderRespiratory(observations) {
       respiratory = {
         spo2: latestValue(observations, [RESP.spo2Pulse, RESP.spo2]),
@@ -657,8 +683,6 @@
         paco2: latestValue(observations, [RESP.paco2]),
         ph: latestValue(observations, [RESP.ph])
       };
-
-      // Kept as numbers for the guideline check. Undefined when not calculated.
       respiratory.pf = ratio(respiratory.pao2, respiratory.fio2, "PaO2").value;
       respiratory.sf = ratio(respiratory.spo2, respiratory.fio2, "SpO2").value;
       document.getElementById("resp-status").hidden = true;
@@ -667,8 +691,7 @@
       runGuidelineCheck();
     }
 
-    // Requests nothing. Returns the latest value for one measure with its source:
-    // the value entered in the built record, else the sandbox value, else null.
+    // Returns the value entered in the built record, else the sandbox value, else null.
     function patientValue(key) {
       var item = respiratory[key];
       var place = nirsRecord ? Object.keys(nirsRecord.values).indexOf(key) : -1;
@@ -682,17 +705,17 @@
       return item ? { value: item.value, unit: item.unit, date: item.date, source: "Sandbox" } : null;
     }
 
-    // Requests nothing. Fills the respiratory table on Patient Data.
-    // P/F ratio = PaO2 / FiO2. S/F ratio = SpO2 / FiO2. Both are ontology classes.
+    // P/F ratio = PaO2 / FiO2. S/F ratio = SpO2 / FiO2.
     function showRespiratory() {
-      function row(label, key) {
+      var body = document.getElementById("resp-body");
+      body.textContent = "";
+      function row(label, text, date, source) {
+        addRow(body, label, [[text, "value"], [date ? formatDate(date) : "", "date"], [source, "date"]]);
+      }
+      function valueRow(label, key) {
         var item = patientValue(key);
-        return {
-          label: label,
-          text: item ? (item.value + " " + item.unit).trim() : "Not recorded",
-          date: item ? item.date : "",
-          source: item ? item.source : ""
-        };
+        if (item) row(label, formatQuantity(item), item.date, item.source);
+        else row(label, "Not recorded", "", "");
       }
       // The ratio in the built record is the one the rules used.
       function ratioRow(label, key, top, topName) {
@@ -700,55 +723,155 @@
         if (nirsRecord && nirsRecord[key] !== undefined) {
           result = { text: String(nirsRecord[key]), date: result.date || nirsRecord.recorded, value: nirsRecord[key] };
         }
-        return { label: label, text: result.text, date: result.date, source: result.value === undefined ? "" : "Calculated" };
+        row(label, result.text, result.date, result.value === undefined ? "" : "Calculated");
       }
-      var rows = [
-        row("Oxygen saturation (SpO2)", "spo2"),
-        row("Respiratory rate", "rr"),
-        row("Inhaled oxygen (FiO2)", "fio2"),
-        row("PaO2", "pao2"),
-        row("PaCO2", "paco2"),
-        row("Arterial pH", "ph"),
-        ratioRow("P/F ratio", "pf", "pao2", "PaO2"),
-        ratioRow("S/F ratio", "sf", "spo2", "SpO2")
-      ].concat([["PEEP", "peep"], ["Oxygen flow rate", "flow"], ["IPAP", "ipap"], ["EPAP", "epap"]]
-        .filter(function (setting) { return patientValue(setting[1]); })
-        .map(function (setting) { return row(setting[0], setting[1]); }));
-
-      var body = document.getElementById("resp-body");
-      body.textContent = "";
-      rows.forEach(function (r) {
-        var tr = document.createElement("tr");
-        var th = document.createElement("th");
-        th.scope = "row";
-        th.textContent = r.label;
-        var value = document.createElement("td");
-        value.className = "value";
-        value.textContent = r.text;
-        var date = document.createElement("td");
-        date.className = "date";
-        date.textContent = r.date ? formatDate(r.date) : "";
-        tr.appendChild(th);
-        tr.appendChild(value);
-        tr.appendChild(date);
-        tr.appendChild(textNode("td", r.source, "date"));
-        body.appendChild(tr);
+      valueRow("Oxygen saturation (SpO2)", "spo2");
+      valueRow("Respiratory rate", "rr");
+      valueRow("Inhaled oxygen (FiO2)", "fio2");
+      valueRow("PaO2", "pao2");
+      valueRow("PaCO2", "paco2");
+      valueRow("Arterial pH", "ph");
+      ratioRow("P/F ratio", "pf", "pao2", "PaO2");
+      ratioRow("S/F ratio", "sf", "spo2", "SpO2");
+      [["PEEP", "peep"], ["Oxygen flow rate", "flow"], ["IPAP", "ipap"], ["EPAP", "epap"]].forEach(function (setting) {
+        if (patientValue(setting[1])) valueRow(setting[0], setting[1]);
       });
       document.getElementById("resp-table").hidden = false;
     }
 
-    // Requests nothing. Puts one item from the built record at the top of a list on
-    // Patient Data, in place of the item from an earlier record. Null only removes it.
+    // ---- Patient Data: vital signs ----
+    function formatQuantity(q) {
+      if (!q || q.value === undefined || q.value === null) return "";
+      return (q.value + " " + (q.unit || q.code || "")).trim();
+    }
+
+    // Reads both numbers from the blood pressure panel, else from separate Observations.
+    function bloodPressure(observations) {
+      function both(s, d, date) {
+        if (!s || !d || s.value == null || d.value == null) return null;
+        return { text: s.value + "/" + d.value + " " + (s.unit || s.code || "mmHg"), date: date };
+      }
+      function part(panel, code) {
+        var parts = panel && Array.isArray(panel.component) ? panel.component : [];
+        return (parts.filter(function (p) { return hasCode(p, [code]); })[0] || {}).valueQuantity;
+      }
+      var panel = latest(observations, [LOINC.bpPanel]);
+      var sys = latest(observations, [LOINC.systolic]);
+      var dia = latest(observations, [LOINC.diastolic]);
+      return both(part(panel, LOINC.systolic), part(panel, LOINC.diastolic), fhirDate(panel, "effective")) ||
+        both(sys && sys.valueQuantity, dia && dia.valueQuantity, fhirDate(sys, "effective")) ||
+        { text: "", date: fhirDate(panel || sys || dia, "effective") };
+    }
+
+    function renderResults(observations) {
+      if (observations.length === 0) {
+        document.getElementById("results-status").textContent = "None recorded";
+        return;
+      }
+      var body = document.getElementById("results-body");
+      body.textContent = "";
+      function row(label, text, date) {
+        addRow(body, label, [[text || "Not recorded", "value"], [date ? formatDate(date) : "No date", "date"]]);
+      }
+      var pressure = bloodPressure(observations);
+      var heartRate = latest(observations, [LOINC.hr]);
+      row("Blood pressure", pressure.text, pressure.date);
+      row("Heart rate", formatQuantity(heartRate && heartRate.valueQuantity), fhirDate(heartRate, "effective"));
+      document.getElementById("results-status").hidden = true;
+      document.getElementById("results-table").hidden = false;
+    }
+
+    // ---- Patient Data: conditions and procedures ----
+    // Returns the indication whose SNOMED CT or ICD-10 code is in the Condition, or null.
+    // Only indications that a rule names are used.
+    function matchIndication(condition) {
+      var codings = (condition && condition.code && condition.code.coding) || [];
+      return NIRS.indications.filter(function (item) {
+        var inRules = RULES.some(function (rule) {
+          return rule.when.some(function (c) { return c[0] === "indication" && c[1] === item.cls; });
+        });
+        return inRules && codings.some(function (c) {
+          if (c.system === SNOMED) return c.code === item.snomed;
+          return ICD10.indexOf(c.system) !== -1 && (item.icd10 || []).some(function (start) {
+            return String(c.code).indexOf(start) === 0;
+          });
+        });
+      })[0] || null;
+    }
+
+    function conditionStatus(condition) {
+      var coding = condition.clinicalStatus && condition.clinicalStatus.coding;
+      return (coding && coding[0] && coding[0].code) || "";
+    }
+
+    // Removes a trailing "(disorder)" or "(finding)" so the name reads plainly.
+    function conditionName(condition) {
+      var coding = (condition.code.coding || [])[0] || {};
+      var text = condition.code.text || coding.display || "";
+      return text.replace(/\s*\((disorder|finding)\)\s*$/i, "").trim() || "Unnamed condition";
+    }
+
+    // Lists the conditions that a rule uses, newest first and each one once.
+    // The most recent active one fills the indication in the form.
+    function renderConditions(conditions) {
+      sandboxIndications = {};
+      var seen = {};
+      var unique = newestFirst(conditions, "onset").filter(function (c) {
+        var item = matchIndication(c);
+        if (!item) return false;
+        if (conditionStatus(c) === "active" && !sandboxIndications[item.cls]) sandboxIndications[item.cls] = c;
+        var key = c.code.coding[0].code || conditionName(c);
+        if (seen[key]) return false;
+        seen[key] = true;
+        return true;
+      });
+      var indication = document.getElementById("nirs-indication");
+      var active = Object.keys(sandboxIndications);
+      if (!indication.value && active.length) indication.value = active[0];
+      runGuidelineCheck();
+
+      showList("conditions-list", "conditions-status", unique.map(function (c) {
+        var onset = fhirDate(c, "onset");
+        var ended = fhirDate(c, "abatement");
+        return listItem(conditionName(c), [
+          "Started " + (onset ? formatDate(onset) : "– date not recorded"),
+          "Status: " + (conditionStatus(c) || "not recorded")
+        ].concat(ended ? "Ended " + formatDate(ended) : []));
+      }));
+    }
+
+    // Keeps only procedures whose name is about oxygen or breathing support.
+    function renderProcedures(procedures) {
+      var words = /oxygen|ventilat|airway pressure|intubat|high.flow|cpap|bipap/i;
+      var matches = procedures.filter(function (p) { return words.test(codeText(p.code)); });
+      showList("proc-list", "proc-status", newestFirst(matches, "performed").map(function (p) {
+        var date = fhirDate(p, "performed");
+        return listItem(codeText(p.code).replace(/\s*\(procedure\)\s*$/i, ""), [date ? formatDate(date) : "Date not recorded"]);
+      }));
+    }
+
+    function showList(listId, statusId, items) {
+      var list = document.getElementById(listId);
+      var status = document.getElementById(statusId);
+      if (!items.length) {
+        status.textContent = "None recorded";
+        return;
+      }
+      items.forEach(function (li) { list.appendChild(li); });
+      status.hidden = true;
+      list.hidden = false;
+    }
+
+    // Puts one item from the built record at the top of a list, in place of the
+    // item from an earlier record. A null name only removes it.
     function showEntered(listId, statusId, name, lines) {
       var list = document.getElementById(listId);
       var status = document.getElementById(statusId);
       var old = list.querySelector("[data-entered]");
       if (old) list.removeChild(old);
       if (name) {
-        var li = document.createElement("li");
+        var li = listItem(name, lines);
         li.setAttribute("data-entered", "");
-        li.appendChild(textNode("span", name, "condition-name"));
-        lines.forEach(function (line) { li.appendChild(textNode("span", line, "date")); });
         list.insertBefore(li, list.firstChild);
       }
       list.hidden = !list.children.length;
@@ -759,10 +882,8 @@
       }
     }
 
-    // Requests nothing. Shows the built record on Patient Data: its values, its
-    // indication and its therapy. A sandbox Condition is already in the list.
+    // Shows the built record on Patient Data. A sandbox Condition is already in the list.
     function showRecordInPatientData() {
-      if (!nirsRecord) return;
       var entered = "Entered " + formatDate(nirsRecord.recorded);
       var indication = nirsRecord.indication;
       var isNew = indication && nirsRecord.condition !== sandboxIndications[indication.cls];
@@ -772,78 +893,23 @@
         [nirsRecord.start ? "Started " + formatDate(nirsRecord.start) : "Start time not recorded", entered]);
     }
 
-    // Requests: GET Procedure?patient=<chosen patient id>. Needs the Procedure.read scope.
-    // Reads: Procedure.code and performedDateTime or performedPeriod.start.
-    // Keeps only procedures whose name mentions oxygen, ventilation, airway
-    // pressure, intubation or high flow. The clinician should see that short list.
-    function loadProcedures(client) {
-      var status = document.getElementById("proc-status");
-      var url = "Procedure?patient=" + encodeURIComponent(client.patient.id) + "&_count=100";
-
-      return client.request(url, { pageLimit: 0, flat: true })
-        .then(function (procedures) {
-          var words = /oxygen|ventilat|airway pressure|intubat|high.flow|cpap|bipap/i;
-          var matches = (Array.isArray(procedures) ? procedures : [])
-            .filter(function (p) { return words.test(codeText(p.code)); })
-            .sort(function (a, b) { return (Date.parse(procedureDate(b)) || 0) - (Date.parse(procedureDate(a)) || 0); });
-
-          if (!matches.length) {
-            status.textContent = "None recorded";
-            return;
-          }
-          var list = document.getElementById("proc-list");
-          matches.forEach(function (p) {
-            var li = document.createElement("li");
-            var name = document.createElement("span");
-            name.className = "condition-name";
-            name.textContent = codeText(p.code).replace(/\s*\(procedure\)\s*$/i, "");
-            var date = document.createElement("span");
-            date.className = "date";
-            date.textContent = procedureDate(p) ? formatDate(procedureDate(p)) : "Date not recorded";
-            li.appendChild(name);
-            li.appendChild(date);
-            list.appendChild(li);
-          });
-          status.hidden = true;
-          list.hidden = false;
-        })
-        .catch(function (error) {
-          status.className = "error";
-          status.textContent = "We could not load procedures right now. (" + errorText(error) + ")";
-        });
-    }
-
-    // Requests nothing. Reads performedDateTime, else performedPeriod.start.
-    function procedureDate(procedure) {
-      if (!procedure) return "";
-      return procedure.performedDateTime || (procedure.performedPeriod && procedure.performedPeriod.start) || "";
-    }
-
-    // ---- Respiratory support record ----
-    // Requests nothing. Fills the three dropdowns from the lists above.
+    // ---- Assessment form ----
     function setUpNirsForm() {
-      function addOptions(parent, items) {
-        items.forEach(function (item) {
-          var option = document.createElement("option");
+      function fillSelect(id, first, items) {
+        var select = document.getElementById(id);
+        [{ cls: "", label: first }].concat(items).forEach(function (item) {
+          var option = textNode("option", item.label);
           option.value = item.cls;
-          option.textContent = item.label;
-          parent.appendChild(option);
+          select.appendChild(option);
         });
       }
-      function start(id, first) {
-        var select = document.getElementById(id);
-        select.textContent = "";
-        addOptions(select, [{ cls: "", label: first }]);
-        return select;
-      }
-      addOptions(start("nirs-type", "Choose a therapy type"), NIRS.therapyTypes);
-      addOptions(start("nirs-device", "Not recorded"), NIRS.devices);
-      addOptions(start("nirs-indication", "Choose an indication"), NIRS.indications);
+      fillSelect("nirs-type", "Choose a therapy type", NIRS.therapyTypes);
+      fillSelect("nirs-device", "Not recorded", NIRS.devices);
+      fillSelect("nirs-indication", "Choose an indication", NIRS.indications);
 
       // IPAP and EPAP show only for a therapy type that uses them.
-      var type = document.getElementById("nirs-type");
       function showFields() {
-        var chosen = findByClass(NIRS.therapyTypes, type.value);
+        var chosen = findByClass(NIRS.therapyTypes, document.getElementById("nirs-type").value);
         var fields = chosen ? chosen.fields : [];
         document.querySelectorAll("#nirs-form [data-field]").forEach(function (label) {
           label.hidden = fields.indexOf(label.getAttribute("data-field")) === -1;
@@ -852,16 +918,17 @@
       }
       showFields();
 
-      // The guideline check runs again on every change in the form.
+      // The rules run again on every change in the form.
       var form = document.getElementById("nirs-form");
       form.addEventListener("input", function () {
         showFields();
         runGuidelineCheck();
         if (nirsRecord) {
-          var status = document.getElementById("nirs-status");
-          status.className = "status";
-          status.textContent = "Form changed. Build the record again.";
+          showStatus("nirs-status", "Form changed. Build the record again.");
           resetShare(false, "Form changed. Build the record again.");
+          var list = document.getElementById("recommendations");
+          list.textContent = "";
+          list.appendChild(textNode("li", "Form changed. Build the record again.", "note"));
         }
       });
       form.addEventListener("submit", function (event) {
@@ -870,26 +937,12 @@
       });
     }
 
-    // Requests nothing. Returns the vocabulary item with this ontology class name.
     function findByClass(items, cls) {
       return items.filter(function (item) { return item.cls === cls; })[0] || null;
     }
 
-    // Requests nothing. Turns one vocabulary item into a FHIR CodeableConcept.
-    // Only standard codes are sent: SNOMED CT, LOINC, or both. A term with no
-    // standard code is sent as plain text, which FHIR allows.
-    function concept(item) {
-      var coding = [];
-      if (item.snomed) coding.push({ system: SNOMED, code: item.snomed });
-      if (item.loinc) coding.push({ system: "http://loinc.org", code: item.loinc });
-      var result = { text: item.label };
-      if (coding.length) result.coding = coding;
-      return result;
-    }
-
-    // Requests nothing. Reads a number input. Returns undefined when it is empty or
-    // not used by the chosen therapy type. Returns null when it is out of range,
-    // and the guideline check treats that as missing.
+    // Returns undefined for an empty or unused field. Returns null for a value out
+    // of range, and the rules treat that as missing.
     function numberFrom(id) {
       var input = document.getElementById(id);
       if (input.validity.badInput) return null;
@@ -897,25 +950,19 @@
       return input.checkValidity() ? Number(input.value) : null;
     }
 
-    // Requests nothing. Reads a date and time input. Returns a Date or null.
-    function timeFrom(id) {
-      var value = document.getElementById(id).value;
-      var date = value ? new Date(value) : null;
-      return date && !isNaN(date.getTime()) ? date : null;
-    }
-
-    // Requests nothing. Returns what the form holds right now.
     function readForm() {
+      function chosen(id, items) { return findByClass(items, document.getElementById(id).value); }
+      var start = new Date(document.getElementById("nirs-start").value);
       var values = {};
       Object.keys(NIRS.parameters).forEach(function (key) {
         var value = numberFrom("nirs-" + key);
         if (value !== undefined) values[key] = value;
       });
       return {
-        type: findByClass(NIRS.therapyTypes, document.getElementById("nirs-type").value),
-        device: findByClass(NIRS.devices, document.getElementById("nirs-device").value),
-        indication: findByClass(NIRS.indications, document.getElementById("nirs-indication").value),
-        start: timeFrom("nirs-start"),
+        type: chosen("nirs-type", NIRS.therapyTypes),
+        device: chosen("nirs-device", NIRS.devices),
+        indication: chosen("nirs-indication", NIRS.indications),
+        start: isNaN(start.getTime()) ? null : start,
         values: values
       };
     }
@@ -923,8 +970,7 @@
     // The text this page put in each field from the sandbox.
     var prefilled = {};
 
-    // Requests nothing. Fills each empty field with the latest sandbox value.
-    // A field with no sandbox value stays blank. Typed text is never replaced.
+    // Fills each empty field with the latest sandbox value. Typed text is never replaced.
     function prefillForm() {
       ["spo2", "rr", "pao2", "paco2", "fio2"].forEach(function (key) {
         var item = respiratory[key];
@@ -936,30 +982,32 @@
       });
     }
 
-    // Requests nothing. True when the field still holds its sandbox value.
     function isSandboxValue(key) {
       return prefilled[key] !== undefined && document.getElementById("nirs-" + key).value === prefilled[key];
     }
 
-    // Requests nothing. Reads the form and builds the FHIR resources:
-    //   one Procedure for the therapy, when a therapy type is chosen
-    //   one Condition for the indication
-    //   one Observation for each value the clinician typed
-    // An unchanged sandbox value stays the sandbox's own Observation, with its own
-    // date. An indication already active in the sandbox stays its own Condition. Every resource points to the patient with subject. A typed therapy setting,
-    // SpO2 or respiratory rate also points to the Procedure with partOf.
-    // An empty field creates no resource.
+    // ---- Respiratory assessment record ----
+    // Makes a FHIR CodeableConcept. A term with no standard code is sent as plain text.
+    function concept(item) {
+      var coding = [];
+      if (item.snomed) coding.push({ system: SNOMED, code: item.snomed });
+      if (item.loinc) coding.push({ system: "http://loinc.org", code: item.loinc });
+      var result = { text: item.label };
+      if (coding.length) result.coding = coding;
+      return result;
+    }
+
+    // Builds one Procedure for the therapy, one Condition for the indication and one
+    // Observation for each entered value. An unchanged sandbox value or condition keeps
+    // its own resource. An empty field creates no resource.
     function buildNirsRecord() {
-      var status = document.getElementById("nirs-status");
       var form = readForm();
-      var therapyDetail = form.start || form.device;
       var problem = "";
-      if (!form.type && therapyDetail) problem = "Choose a therapy type for this start time or device.";
+      if (!form.type && (form.start || form.device)) problem = "Choose a therapy type for this start time or device.";
       else if (!form.type && !form.indication && !Object.keys(form.values).length) problem = "Enter an indication or a value.";
       else if (form.start && form.start.getTime() > Date.now()) problem = "The start time cannot be in the future.";
-      status.className = problem ? "error" : "status";
       if (problem) {
-        status.textContent = problem;
+        showStatus("nirs-status", problem, true);
         return;
       }
 
@@ -989,6 +1037,7 @@
         if (form.device) procedure.usedCode = [concept(form.device)];
       }
 
+      // A therapy setting, SpO2 or respiratory rate also points to the Procedure.
       var duringTherapy = form.type ? form.type.fields.concat(["spo2", "rr"]) : [];
       var observations = Object.keys(form.values).map(function (key) {
         if (isSandboxValue(key)) return respiratory[key].resource;
@@ -1013,28 +1062,27 @@
         type: form.type, device: form.device, indication: form.indication,
         start: form.start ? form.start.toISOString() : "",
         values: form.values, procedure: procedure, condition: condition, observations: observations,
-        // What the rules concluded for these values. Shown in the shared record.
         recommendations: checkedRules.filter(function (r) { return r.state === "fired"; })
       };
+      renderRecommendations();
       showNirsRecord();
       showRecordInPatientData();
-      status.textContent = "Record built.";
+      showStatus("nirs-status", "Record built.");
       resetShare(true, "");
     }
 
-    // Requests nothing. Returns the record as label and value pairs: the therapy,
-    // then the values. The page and the health link both use this.
+    // Returns the record as label and value pairs, for the page and the health link.
     // A setting of this therapy type with no value is listed as "Not recorded".
     function recordPairs() {
       var record = nirsRecord;
-      var therapy = [["Indication", record.indication ? record.indication.label : "Not recorded"]];
+      var therapy = [
+        ["Indication", record.indication ? record.indication.label : "Not recorded"],
+        ["Therapy type", record.type ? record.type.label : "Not recorded"]
+      ];
       if (record.type) {
-        therapy.push(["Therapy type", record.type.label]);
         therapy.push(["Started", record.start
           ? new Date(record.start).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }) : "Not recorded"]);
         therapy.push(["Device", record.device ? record.device.label : "Not recorded"]);
-      } else {
-        therapy.push(["Therapy type", "Not recorded"]);
       }
       var expected = (record.type ? record.type.fields : []).concat(["spo2", "rr"]);
       var values = [];
@@ -1047,8 +1095,17 @@
       return { therapy: therapy, values: values };
     }
 
-    // Requests nothing. Shows the record as a sheet and as FHIR JSON.
     function showNirsRecord() {
+      function fillPairs(id, pairs) {
+        var list = document.getElementById(id);
+        list.textContent = "";
+        pairs.forEach(function (pair) {
+          var div = document.createElement("div");
+          div.appendChild(textNode("dt", pair[0]));
+          div.appendChild(textNode("dd", pair[1]));
+          list.appendChild(div);
+        });
+      }
       var pairs = recordPairs();
       fillPairs("nirs-therapy", [["Patient", formatName(currentPatient)]].concat(pairs.therapy));
       fillPairs("nirs-values", pairs.values);
@@ -1057,40 +1114,19 @@
       document.getElementById("nirs-output").hidden = false;
     }
 
-    // Requests nothing. Writes label and value pairs into a list.
-    function fillPairs(id, pairs) {
-      var list = document.getElementById(id);
-      list.textContent = "";
-      pairs.forEach(function (pair) {
-        var div = document.createElement("div");
-        div.appendChild(textNode("dt", pair[0]));
-        div.appendChild(textNode("dd", pair[1]));
-        list.appendChild(div);
-      });
-    }
-
-    // Requests nothing. Makes one element with text and an optional class.
-    function textNode(tag, text, className) {
-      var node = document.createElement(tag);
-      node.textContent = text;
-      if (className) node.className = className;
-      return node;
-    }
-
-    // ---- Guideline check ----
-    // The rules are in nirs-ontology.js, in two lists:
-    //   THERAPY_RULES conclude recommendedTherapyType
-    //   OUTCOME_RULES conclude hasOutcome
-    // Plain names for the facts the rules read.
+    // ---- Guideline rules ----
+    // The rules are in nirs-ontology.js. These are plain names for the facts they read.
     var FACT_NAMES = {
       pf: "P/F ratio", sf: "S/F ratio", fio2: "FiO2", spo2: "SpO2", rr: "respiratory rate",
       paco2: "PaCO2", flow: "oxygen flow rate", ipap: "IPAP", epap: "EPAP", peep: "PEEP",
       age: "age", duration: "hours on therapy",
       indication: "indication", therapy: "therapy type"
     };
-    // What to enter when a calculated fact is missing.
-    var MISSING_NAMES = { duration: "start time" };
-    var THERAPY_LABELS = { NIRSModality: "Non-invasive respiratory support" };
+    var UNITS = {
+      spo2: "%", fio2: "%", rr: " /min", flow: " L/min", paco2: " mmHg", ipap: " cmH2O", epap: " cmH2O",
+      peep: " cmH2O", age: " years"
+    };
+    var SIGNS = { ">": "above", ">=": "at least", "<": "below", "<=": "at most" };
     var OUTCOMES = {
       AvoidingIntubation: { label: "Avoiding intubation" },
       WeaningSuccessful: { label: "Weaning successful" },
@@ -1098,16 +1134,13 @@
       IntubationRequired: { label: "Intubation required", risk: true }
     };
 
-    // Requests nothing. Gathers every fact the rules need into one object.
-    // Every value comes from the form, so the rules use what the clinician sees.
-    // An empty field stays undefined. It is never filled in.
+    // Gathers every fact the rules need from the form, so the rules use what the
+    // clinician sees. An empty field stays undefined. It is never filled in.
     function gatherFacts() {
       var form = readForm();
       var entered = form.values;
-      function hoursBetween(from, to) {
-        if (!from || !to || to < from) return undefined;
-        return Math.round((to - from) / 36000) / 100;
-      }
+      var now = new Date();
+      var age = parseInt(formatAge(currentPatient && currentPatient.birthDate), 10);
       // Two unchanged sandbox values may come from different days. For those, use the
       // ratio that was only calculated when they were measured within one hour.
       function formRatio(key, sandboxRatio) {
@@ -1115,34 +1148,17 @@
         if (isSandboxValue(key) && isSandboxValue("fio2")) return sandboxRatio;
         return Math.round(entered[key] / fio2Fraction(entered.fio2));
       }
-      return {
+      return Object.assign({}, entered, {
         indications: form.indication ? [form.indication.cls] : [],
         therapy: form.type ? form.type.cls : null,
-        spo2: entered.spo2,
-        rr: entered.rr,
-        pao2: entered.pao2,
-        paco2: entered.paco2,
         fio2: entered.fio2 == null ? undefined : fio2Fraction(entered.fio2),
-        flow: entered.flow,
-        peep: entered.peep,
-        ipap: entered.ipap,
-        epap: entered.epap,
         pf: formRatio("pao2", respiratory.pf),
         sf: formRatio("spo2", respiratory.sf),
-        age: ageYears(currentPatient && currentPatient.birthDate),
-        duration: hoursBetween(form.start, new Date())
-      };
+        age: isNaN(age) ? undefined : age,
+        duration: form.start && form.start <= now ? Math.round((now - form.start) / 36000) / 100 : undefined
+      });
     }
 
-    // Requests nothing. Returns whole years from a birth date, or undefined.
-    function ageYears(birthDate) {
-      if (!birthDate) return undefined;
-      var text = formatAge(birthDate);
-      var years = parseInt(text, 10);
-      return isNaN(years) ? undefined : years;
-    }
-
-    // Requests nothing. Checks one condition against the facts.
     // Returns true, false, or "unknown" when the value is missing.
     function checkCondition(condition, facts) {
       var kind = condition[0];
@@ -1165,49 +1181,8 @@
       }
     }
 
-    // Requests nothing. Writes one condition in plain words, with the value used.
-    // FiO2 is shown as a percent, as in the form.
-    function describeCondition(condition, facts) {
-      var kind = condition[0];
-      if (kind === "indication") return "Indication is " + indicationLabel(condition[1]);
-      if (kind === "therapy") return condition[1] === "any" ? "A therapy type is chosen" : "Therapy type is " + condition[1];
-      var signs = { ">": "above", ">=": "at least", "<": "below", "<=": "at most" };
-      function show(value) { return kind === "fio2" ? Math.round(value * 100) + "%" : String(value); }
-      var name = FACT_NAMES[kind].charAt(0).toUpperCase() + FACT_NAMES[kind].slice(1);
-      var value = facts[kind];
-      return name + " " + signs[condition[1]] + " " + show(condition[2]) +
-        (value === undefined || value === null ? "" : " (value: " + show(value) + ")");
-    }
-
-    // Requests nothing. Lists the patient values behind a rule, each with the limit
-    // the rule compares it to, for example "SpO2 88%" and "Below 90%". Two limits on
-    // the same value are joined.
-    function ruleCauses(rule, facts) {
-      var signs = { ">": "above", ">=": "at least", "<": "below", "<=": "at most" };
-      var units = { spo2: "%", fio2: "%", rr: " /min", flow: " L/min", paco2: " mmHg", ipap: " cmH2O", epap: " cmH2O",
-        peep: " cmH2O", age: " years" };
-      var causes = [];
-      rule.when.forEach(function (c) {
-        var kind = c[0];
-        if (kind === "indication") {
-          causes.push({ kind: kind, value: indicationLabel(c[1]), limit: "" });
-          return;
-        }
-        if (kind === "therapy") {
-          causes.push({ kind: kind, value: facts.therapy ? "Therapy type " + facts.therapy : "", limit: "" });
-          return;
-        }
-        function show(number) { return (kind === "fio2" ? Math.round(number * 100) : number) + (units[kind] || ""); }
-        var limit = signs[c[1]] + " " + show(c[2]);
-        var same = causes.filter(function (item) { return item.kind === kind; })[0];
-        if (same) {
-          same.limit += ", " + limit;
-          return;
-        }
-        var name = FACT_NAMES[kind].charAt(0).toUpperCase() + FACT_NAMES[kind].slice(1);
-        causes.push({ kind: kind, value: name + " " + show(facts[kind]), limit: limit.charAt(0).toUpperCase() + limit.slice(1) });
-      });
-      return causes;
+    function factName(kind) {
+      return FACT_NAMES[kind].charAt(0).toUpperCase() + FACT_NAMES[kind].slice(1);
     }
 
     function indicationLabel(cls) {
@@ -1215,10 +1190,41 @@
       return item ? item.label : cls;
     }
 
-    // Requests nothing. Names the values to enter when this fact is missing.
-    // For a ratio it names only the part that is missing.
+    function therapyLabel(cls) {
+      var item = findByClass(NIRS.therapyTypes, cls);
+      return cls === "NIRSModality" ? "Non-invasive respiratory support" : item ? item.label : cls;
+    }
+
+    // Writes one condition in plain words, for example "SpO2 below 90 (value: 88)".
+    function describeCondition(condition, facts) {
+      var kind = condition[0];
+      if (kind === "indication") return "Indication is " + indicationLabel(condition[1]);
+      if (kind === "therapy") return condition[1] === "any" ? "A therapy type is chosen" : "Therapy type is " + condition[1];
+      function show(value) { return kind === "fio2" ? Math.round(value * 100) + "%" : String(value); }
+      var value = facts[kind];
+      return factName(kind) + " " + SIGNS[condition[1]] + " " + show(condition[2]) +
+        (value === undefined || value === null ? "" : " (value: " + show(value) + ")");
+    }
+
+    // Lists the patient values behind a rule, for example "SpO2 88% (below 90%)".
+    // Two limits on the same value are joined.
+    function ruleCauses(rule, facts) {
+      function show(kind, number) { return (kind === "fio2" ? Math.round(number * 100) : number) + (UNITS[kind] || ""); }
+      var limits = {};
+      rule.when.forEach(function (c) {
+        limits[c[0]] = (limits[c[0]] || []).concat(SIGNS[c[1]] + " " + show(c[0], c[2]));
+      });
+      return Object.keys(limits).map(function (kind) {
+        if (kind === "indication") return indicationLabel(facts.indications[0]);
+        if (kind === "therapy") return "Therapy type " + facts.therapy;
+        return factName(kind) + " " + show(kind, facts[kind]) + " (" + limits[kind].join(", ") + ")";
+      });
+    }
+
+    // Names the values to enter when a fact is missing. A ratio names only its missing part.
     function missingNames(kind, facts) {
-      if (kind !== "pf" && kind !== "sf") return [MISSING_NAMES[kind] || FACT_NAMES[kind]];
+      if (kind === "duration") return ["start time"];
+      if (kind !== "pf" && kind !== "sf") return [FACT_NAMES[kind]];
       var top = kind === "pf" ? "pao2" : "spo2";
       var topName = kind === "pf" ? "PaO2" : "SpO2";
       var names = [];
@@ -1227,11 +1233,10 @@
       return names.length ? names : [topName + " and FiO2 from the same hour"];
     }
 
-    // Requests nothing. Checks one rule. Returns its kind, conclusion and state:
+    // Checks one rule. Its state is one of these:
     //   fired     every condition holds
     //   unknown   nothing fails, but a value is missing
     //   na        at least one condition fails
-    // A missing value never counts as true or false.
     function checkRule(rule, facts) {
       var results = rule.when.map(function (condition) { return checkCondition(condition, facts); });
       var missing = [];
@@ -1245,7 +1250,7 @@
       var outcome = OUTCOMES[rule.hasOutcome];
       return {
         n: rule.n,
-        kind: therapy ? "therapy" : "outcome",
+        kind: therapy ? "Therapy type" : "Outcome",
         conclusion: therapy ? therapyLabel(therapy) : rule.wording || outcome.label,
         risk: !!(outcome && outcome.risk),
         state: results.indexOf(false) !== -1 ? "na" : missing.length ? "unknown" : "fired",
@@ -1255,55 +1260,50 @@
       };
     }
 
-    function therapyLabel(cls) {
-      var item = findByClass(NIRS.therapyTypes, cls);
-      return THERAPY_LABELS[cls] || (item ? item.label : cls);
-    }
-
     // The latest result of every rule, and what the Rules page shows.
     var checkedRules = [];
     var ruleView = { state: "fired", kind: "all" };
 
-    // Requests nothing. Runs every rule and updates the page.
     function runGuidelineCheck() {
       var facts = gatherFacts();
       checkedRules = RULES.map(function (rule) { return checkRule(rule, facts); });
-      renderRecommendations();
       renderRules();
       renderPf(facts);
       renderRox(facts);
     }
 
-    // Requests nothing. Lists what the rules conclude: therapy types first, then outcomes.
-    // When a therapy rule for the chosen indication waits for values, it names them.
+    // Runs only after Build record. Lists what the rules conclude. When a therapy rule
+    // for the chosen indication waits for values, it names them.
     function renderRecommendations() {
       var list = document.getElementById("recommendations");
       list.textContent = "";
+      function add(kind, text, className) {
+        var li = document.createElement("li");
+        li.appendChild(textNode("span", kind, "note"));
+        li.appendChild(textNode("span", text, className));
+        list.appendChild(li);
+        return li;
+      }
       var fired = checkedRules.filter(function (r) { return r.state === "fired"; });
       var waiting = checkedRules.filter(function (r) {
-        return r.kind === "therapy" && r.state === "unknown" && r.missing.indexOf(FACT_NAMES.indication) === -1;
+        return r.kind === "Therapy type" && r.state === "unknown" && r.missing.indexOf(FACT_NAMES.indication) === -1;
       });
-      if (waiting.length && !fired.some(function (r) { return r.kind === "therapy"; })) {
-        var needs = document.createElement("li");
-        needs.appendChild(textNode("span", "Therapy type", "note"));
-        needs.appendChild(textNode("span", "Needs " + waiting[0].missing.join(", ")));
-        list.appendChild(needs);
+      if (waiting.length && !fired.some(function (r) { return r.kind === "Therapy type"; })) {
+        add("Therapy type", "Needs " + waiting[0].missing.join(", "));
       } else if (!fired.length) {
         list.appendChild(textNode("li", "None"));
       }
       fired.forEach(function (r) {
-        var li = document.createElement("li");
+        var li = add(r.kind, r.conclusion, "conclusion");
         if (r.risk) li.className = "risk";
-        li.appendChild(textNode("span", r.kind === "therapy" ? "Therapy type" : "Outcome", "note"));
-        li.appendChild(textNode("span", r.conclusion, "conclusion"));
-        list.appendChild(li);
       });
     }
 
-    // Requests nothing. Fills the table on the Rules page for the chosen tab and filter.
+    // Fills the table on the Rules page for the chosen tab and filter.
     function renderRules() {
       var titles = { fired: "Applies", unknown: "Needs a value", na: "Does not apply" };
-      var ofKind = checkedRules.filter(function (r) { return ruleView.kind === "all" || r.kind === ruleView.kind; });
+      var kinds = { therapy: "Therapy type", outcome: "Outcome" };
+      var ofKind = checkedRules.filter(function (r) { return ruleView.kind === "all" || r.kind === kinds[ruleView.kind]; });
       document.querySelectorAll("#rule-tabs button").forEach(function (button) {
         var state = button.getAttribute("data-state");
         var count = ofKind.filter(function (r) { return r.state === state; }).length;
@@ -1316,43 +1316,28 @@
 
       var body = document.getElementById("rules-body");
       body.textContent = "";
-      var rows = ofKind.filter(function (r) { return r.state === ruleView.state; });
-      rows.forEach(function (r) {
-        var tr = document.createElement("tr");
+      ofKind.filter(function (r) { return r.state === ruleView.state; }).forEach(function (r) {
+        var tr = addRow(body, "Rule " + r.n, [[r.kind], [r.conclusion, "conclusion"], [""], [r.missing.join(", ") || "None"]]);
         if (r.risk && r.state === "fired") tr.className = "risk";
-        var number = textNode("th", "Rule " + r.n);
-        number.scope = "row";
-        tr.appendChild(number);
-        tr.appendChild(textNode("td", r.kind === "therapy" ? "Therapy type" : "Outcome"));
-        tr.appendChild(textNode("td", r.conclusion, "conclusion"));
-        var cell = document.createElement("td");
         var list = document.createElement("ul");
         r.conditions.forEach(function (text) { list.appendChild(textNode("li", text)); });
-        cell.appendChild(list);
-        tr.appendChild(cell);
-        tr.appendChild(textNode("td", r.missing.join(", ") || "None"));
-        body.appendChild(tr);
+        tr.children[3].appendChild(list);
       });
-      if (!rows.length) {
-        var tr = document.createElement("tr");
+      if (!body.children.length) {
         var cell = textNode("td", "No rule in this list.");
         cell.colSpan = 5;
-        tr.appendChild(cell);
-        body.appendChild(tr);
+        body.appendChild(document.createElement("tr")).appendChild(cell);
       }
     }
 
-    // Requests nothing. Shows the P/F ratio the rules use, or the value it needs.
     function renderPf(facts) {
       var known = facts.pf !== undefined;
       document.getElementById("pf-value").textContent = known ? String(facts.pf) : "Not calculated";
       document.getElementById("pf-note").textContent = known ? "" : "Needs " + missingNames("pf", facts).join(", ");
     }
 
-    // Requests nothing. ROX index = (SpO2 / FiO2 as a fraction) / respiratory rate.
-    // It uses the same facts as the rules.
+    // ROX index = (SpO2 / FiO2 as a fraction) / respiratory rate.
     // Thresholds for HFNC: below 2.85 at 2 hours, 3.47 at 6 hours, 3.85 at 12 hours.
-    // The threshold sentence shows only for HFNC with a start time 2 hours ago or more.
     function renderRox(facts) {
       var value = document.getElementById("rox-value");
       var note = document.getElementById("rox-note");
@@ -1369,7 +1354,6 @@
     }
 
     // ---- Menu ----
-    // Requests nothing. Shows one page of the app and hides the others.
     function showView(name) {
       document.querySelectorAll(".view").forEach(function (view) { view.hidden = view.id !== "view-" + name; });
       document.querySelectorAll("#menu button").forEach(function (button) {
@@ -1392,264 +1376,6 @@
     setUpNirsForm();
     runGuidelineCheck();
 
-
-    // Requests: GET Condition?patient=<chosen patient id>. Active and resolved both come back.
-    // Reads: every page of results flattened into one list of Conditions.
-    // Keeps only the conditions that an ontology rule names as an indication.
-    // The clinician should see that short list with each condition's status, an
-    // empty-state message, or a plain-language error in this section only.
-    function loadConditions(client) {
-      var url = "Condition?patient=" + encodeURIComponent(client.patient.id) +
-        "&_count=100";
-
-      return client.request(url, { pageLimit: 0, flat: true })
-        .then(function (conditions) {
-          renderConditions(Array.isArray(conditions) ? conditions : []);
-        })
-        .catch(function (error) {
-          var status = document.getElementById("conditions-status");
-          status.className = "error";
-          status.textContent = "We could not load conditions right now. " +
-            "The rest of the record is still shown. Please try again later. (" + errorText(error) + ")";
-        });
-    }
-
-    // Requests nothing. Lists the ontology indications that at least one rule names
-    // and that have a SNOMED CT or ICD-10 code. Built from RULES, so it stays
-    // in step with the rules.
-    function ruleIndications() {
-      var names = [];
-      RULES.forEach(function (rule) {
-        rule.when.forEach(function (c) {
-          if (c[0] === "indication" && names.indexOf(c[1]) === -1) names.push(c[1]);
-        });
-      });
-      return NIRS.indications.filter(function (item) { return (item.snomed || item.icd10) && names.indexOf(item.cls) !== -1; });
-    }
-
-    // Requests nothing. Returns the indication whose SNOMED CT or ICD-10 code appears
-    // in Condition.code.coding, or null when none matches.
-    function matchIndication(condition, items) {
-      var codings = (condition && condition.code && condition.code.coding) || [];
-      return items.filter(function (item) {
-        return codings.some(function (c) {
-          if (c.system === SNOMED) return c.code === item.snomed;
-          return ICD10.indexOf(c.system) !== -1 && (item.icd10 || []).some(function (start) {
-            return String(c.code).indexOf(start) === 0;
-          });
-        });
-      })[0] || null;
-    }
-
-    // Requests nothing. Reads Condition.clinicalStatus.coding[0].code, e.g. "active" or "resolved".
-    function conditionStatus(condition) {
-      var coding = condition && condition.clinicalStatus && condition.clinicalStatus.coding;
-      return (coding && coding[0] && coding[0].code) || "";
-    }
-
-    // Requests nothing. Reads Condition.code.text, else code.coding[0].display.
-    // Removes a trailing "(disorder)" or "(finding)" so the label reads plainly.
-    // Returns "Unnamed condition" when the resource has no label.
-    function conditionName(condition) {
-      var code = condition && condition.code ? condition.code : {};
-      var coding = Array.isArray(code.coding) && code.coding[0] ? code.coding[0] : {};
-      var text = code.text || coding.display || "";
-      text = text.replace(/\s*\((disorder|finding)\)\s*$/i, "").trim();
-      return text || "Unnamed condition";
-    }
-
-    // Requests nothing. Reads onsetDateTime, else onsetPeriod.start.
-    // Returns the start date string, or "" when the resource has none.
-    function conditionOnset(condition) {
-      if (!condition) return "";
-      return condition.onsetDateTime || (condition.onsetPeriod && condition.onsetPeriod.start) || "";
-    }
-
-    // Requests nothing. Reads abatementDateTime, else abatementPeriod.start.
-    // Returns the end date string, or "" when the resource has none.
-    function conditionAbatement(condition) {
-      if (!condition) return "";
-      return condition.abatementDateTime || (condition.abatementPeriod && condition.abatementPeriod.start) || "";
-    }
-
-    // Requests nothing. Sorts Conditions newest first by onset, then keeps one per
-    // code.coding[0].code (or label when there is no code) so repeats show once.
-    // The student should see each condition name with "Started" and, when known, "Ended",
-    // or an empty-state message when the search returned nothing.
-    function renderConditions(conditions) {
-      var status = document.getElementById("conditions-status");
-      // Keep a Condition only when its code is one a rule uses.
-      // Save the active ones to pre-fill the indication in the form.
-      var wanted = ruleIndications();
-      sandboxIndications = {};
-      conditions = conditions.slice().sort(function (a, b) {
-        return (Date.parse(conditionOnset(b)) || 0) - (Date.parse(conditionOnset(a)) || 0);
-      }).filter(function (c) {
-        var item = matchIndication(c, wanted);
-        if (item && conditionStatus(c) === "active" && !sandboxIndications[item.cls]) sandboxIndications[item.cls] = c;
-        return !!item;
-      });
-      // Pre-fill the indication with the most recent active one.
-      var indication = document.getElementById("nirs-indication");
-      var active = Object.keys(sandboxIndications);
-      if (!indication.value && active.length) indication.value = active[0];
-      runGuidelineCheck();
-      if (conditions.length === 0) {
-        status.textContent = "None recorded";
-        return;
-      }
-
-      var sorted = conditions.slice().sort(function (a, b) {
-        return (Date.parse(conditionOnset(b)) || 0) - (Date.parse(conditionOnset(a)) || 0);
-      });
-      var seen = {};
-      var unique = sorted.filter(function (c) {
-        var coding = c.code && Array.isArray(c.code.coding) && c.code.coding[0];
-        var key = (coding && coding.code) || conditionName(c);
-        if (seen[key]) return false;
-        seen[key] = true;
-        return true;
-      });
-
-      var list = document.getElementById("conditions-list");
-      unique.forEach(function (c) {
-        var li = document.createElement("li");
-        var name = document.createElement("span");
-        name.className = "condition-name";
-        name.textContent = conditionName(c);
-        li.appendChild(name);
-
-        var onset = conditionOnset(c);
-        var started = document.createElement("span");
-        started.className = "date";
-        started.textContent = "Started " + (onset ? formatDate(onset) : "– date not recorded");
-        li.appendChild(started);
-
-        var state = document.createElement("span");
-        state.className = "date";
-        state.textContent = "Status: " + (conditionStatus(c) || "not recorded");
-        li.appendChild(state);
-
-        var abatement = conditionAbatement(c);
-        if (abatement) {
-          var ended = document.createElement("span");
-          ended.className = "date";
-          ended.textContent = "Ended " + formatDate(abatement);
-          li.appendChild(ended);
-        }
-        list.appendChild(li);
-      });
-
-      status.hidden = true;
-      list.hidden = false;
-    }
-
-    // Requests nothing. Reads Observation.code.coding[].code and returns true
-    // when any coding is the LOINC code we asked for.
-    function hasCode(observation, code) {
-      var codings = observation && observation.code && Array.isArray(observation.code.coding)
-        ? observation.code.coding : [];
-      return codings.some(function (c) { return c.code === code; });
-    }
-
-    // Requests nothing. Reads effectiveDateTime, then effectivePeriod.start, then issued.
-    // Returns the result date string, or "" when the resource has none.
-    function resultDate(observation) {
-      if (!observation) return "";
-      return observation.effectiveDateTime ||
-        (observation.effectivePeriod && observation.effectivePeriod.start) ||
-        observation.issued || "";
-    }
-
-    // Requests nothing. Filters the list to one LOINC code and returns the most
-    // recent Observation by date, or null when none match.
-    function latest(observations, code) {
-      return observations
-        .filter(function (o) { return hasCode(o, code); })
-        .sort(function (a, b) { return (Date.parse(resultDate(b)) || 0) - (Date.parse(resultDate(a)) || 0); })[0] || null;
-    }
-
-    // Requests nothing. Reads valueQuantity.value and valueQuantity.unit (or code).
-    // Returns e.g. "172.5 cm", or "" when the value is missing.
-    function formatQuantity(q) {
-      if (!q || q.value === undefined || q.value === null) return "";
-      var unit = q.unit || q.code || "";
-      return (q.value + " " + unit).trim();
-    }
-
-    // Requests nothing. Reads component[] of the blood pressure panel and returns
-    // the valueQuantity of the component with the given LOINC code.
-    function componentQuantity(observation, code) {
-      var parts = observation && Array.isArray(observation.component) ? observation.component : [];
-      var match = parts.filter(function (p) { return hasCode(p, code); })[0];
-      return match ? match.valueQuantity : null;
-    }
-
-    // Requests nothing. Prefers the 85354-9 panel and reads systolic (8480-6) and
-    // diastolic (8462-4) from component[]. Falls back to separate Observations.
-    // Returns { text: "120/80 mmHg", date } or text "" when values are missing.
-    function bloodPressure(observations) {
-      var panel = latest(observations, LOINC.bpPanel);
-      if (panel) {
-        var sys = componentQuantity(panel, LOINC.systolic);
-        var dia = componentQuantity(panel, LOINC.diastolic);
-        if (sys && dia && sys.value != null && dia.value != null) {
-          return { text: sys.value + "/" + dia.value + " " + (sys.unit || sys.code || "mmHg"), date: resultDate(panel) };
-        }
-      }
-      var sysObs = latest(observations, LOINC.systolic);
-      var diaObs = latest(observations, LOINC.diastolic);
-      var s = sysObs && sysObs.valueQuantity;
-      var d = diaObs && diaObs.valueQuantity;
-      if (s && d && s.value != null && d.value != null) {
-        return { text: s.value + "/" + d.value + " " + (s.unit || s.code || "mmHg"), date: resultDate(sysObs) };
-      }
-      return { text: "", date: resultDate(panel || sysObs || diaObs) };
-    }
-
-    // Requests nothing. Builds the two rows (Blood pressure, Heart rate).
-    // The student should see each value with its unit and date, "Not recorded"
-    // for a missing value, or an empty-state message when the search returned nothing.
-    function renderResults(observations) {
-      var status = document.getElementById("results-status");
-      if (observations.length === 0) {
-        status.textContent = "None recorded";
-        return;
-      }
-
-      function single(code) {
-        var obs = latest(observations, code);
-        return { text: obs ? formatQuantity(obs.valueQuantity) : "", date: resultDate(obs) };
-      }
-
-      var rows = [
-        { label: "Blood pressure", result: bloodPressure(observations) },
-        { label: "Heart rate", result: single(LOINC.hr) }
-      ];
-
-      var body = document.getElementById("results-body");
-      body.textContent = "";
-      rows.forEach(function (row) {
-        var tr = document.createElement("tr");
-        var th = document.createElement("th");
-        th.scope = "row";
-        th.textContent = row.label;
-        var value = document.createElement("td");
-        value.className = "value";
-        value.textContent = row.result.text || "Not recorded";
-        var date = document.createElement("td");
-        date.className = "date";
-        date.textContent = row.result.date ? formatDate(row.result.date) : "No date";
-        tr.appendChild(th);
-        tr.appendChild(value);
-        tr.appendChild(date);
-        body.appendChild(tr);
-      });
-
-      status.hidden = true;
-      document.getElementById("results-table").hidden = false;
-    }
-
     // ---- SMART Health Link ----
     // Encrypt the record, host it on the public SHL demo API,
     // then put that short manifest URL in the link. Spec:
@@ -1657,8 +1383,7 @@
     async function createHealthLink() {
       if (!nirsRecord) throw new Error("Build a record in Assessment first.");
       var status = document.getElementById("share-status");
-      status.className = "status";
-      status.textContent = "Encrypting the record…";
+      showStatus("share-status", "Encrypting the record…");
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
       var bundle = shareBundle();
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -1702,19 +1427,13 @@
     function drawQr(text) {
       var holder = document.getElementById("qr");
       holder.textContent = "";
-      new QRCode(holder, {
-        text: text,
-        width: 240,
-        height: 240,
-        correctLevel: QRCode.CorrectLevel.L
-      });
+      new QRCode(holder, { text: text, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.L });
     }
 
     var SHARE_TITLE = "Respiratory assessment record";
 
-    // Requests nothing. Builds the shared FHIR document from the record only:
-    // the patient's name, gender and birth date, the indication, the therapy and the
-    // values. No other diagnosis or result is included.
+    // Builds the shared FHIR document from the record only: the patient's name, gender
+    // and birth date, the indication, the therapy and the values.
     function shareBundle() {
       var record = nirsRecord;
       var urls = {}; // "Procedure/123" becomes the entry's address inside this document
@@ -1765,7 +1484,7 @@
         resource: {
           resourceType: "Composition",
           status: "final",
-          type: loinc("60591-5", "Patient summary Document"),
+          type: { coding: [{ system: "http://loinc.org", code: "60591-5", display: "Patient summary Document" }] },
           subject: { reference: patient.fullUrl },
           date: new Date().toISOString(),
           title: SHARE_TITLE,
@@ -1782,58 +1501,36 @@
       };
     }
 
-    // Requests nothing. Builds one document section with its entries and readable text.
+    // Builds one document section with its entries and readable text.
     function section(title, code, entries, lines) {
       return {
         title: title,
         code: sectionCode(code, title),
-        text: narrative(lines),
+        text: narrative(lines.map(function (line) { return "<p>" + safeText(line) + "</p>"; }).join("")),
         entry: entries.map(function (item) { return { reference: item.fullUrl }; })
       };
     }
 
-    // Requests nothing. A LOINC section code with this app's own title as the text.
     function sectionCode(code, title) {
       return { coding: [{ system: "http://loinc.org", code: code }], text: title };
     }
 
-    // Requests nothing. Makes text safe to place inside a FHIR Narrative.
     function safeText(text) {
       return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
-    function narrativeOf(html) {
+    function narrative(html) {
       return { status: "generated", div: '<div xmlns="http://www.w3.org/1999/xhtml">' + html + "</div>" };
     }
 
-    // Requests nothing. Builds a FHIR Narrative: one line of text per item.
-    function narrative(lines) {
-      return narrativeOf(lines.map(function (line) { return "<p>" + safeText(line) + "</p>"; }).join(""));
-    }
-
-    // Requests nothing. Builds a FHIR Narrative table: what the rules conclude in the
-    // first two columns, and the patient values that caused it in the last one.
+    // What the rules conclude, and the patient values that caused it.
     function recommendationTable(rules) {
       var rows = rules.map(function (r) {
-        var values = r.causes.map(function (cause) {
-          return safeText(cause.value + (cause.limit ? " (" + cause.limit.charAt(0).toLowerCase() + cause.limit.slice(1) + ")" : ""));
-        });
-        return "<tr><td>" + (r.kind === "therapy" ? "Therapy type" : "Outcome") + "</td><td>" + safeText(r.conclusion) +
-          "</td><td>" + values.join("<br/>") + "</td></tr>";
+        return "<tr><td>" + r.kind + "</td><td>" + safeText(r.conclusion) + "</td><td>" +
+          r.causes.map(safeText).join("<br/>") + "</td></tr>";
       });
-      return narrativeOf("<table><thead><tr><th>Type</th><th>Recommendation</th><th>Based on</th></tr></thead><tbody>" +
+      return narrative("<table><thead><tr><th>Type</th><th>Recommendation</th><th>Based on</th></tr></thead><tbody>" +
         rows.join("") + "</tbody></table>");
-    }
-
-    function loinc(code, display) {
-      return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
-    }
-
-    function codeText(codeable) {
-      if (!codeable) return "";
-      if (codeable.text) return codeable.text;
-      var coding = (codeable.coding || [])[0];
-      return (coding && (coding.display || coding.code)) || "";
     }
 
     function base64url(value) {
@@ -1844,7 +1541,6 @@
     }
 
     // FHIR Patient.name is a list. Prefer the official name, then the first one.
-    // given and family are optional, so don't read them without checking.
     function formatName(patient) {
       var names = patient && Array.isArray(patient.name) ? patient.name : [];
       var name = names.filter(function (item) { return item && item.use === "official"; })[0] || names[0];
@@ -1874,8 +1570,7 @@
       return age + " years";
     }
 
-    // Formats a FHIR date or dateTime ("1990-04-02" or "2019-05-01T10:00:00Z")
-    // as "April 2, 1990". Uses only the date part so time zones don't shift the day.
+    // Uses only the date part, so time zones do not shift the day.
     function formatDate(value) {
       if (!value) return "Not recorded";
       var parts = String(value).slice(0, 10).split("-").map(Number);
