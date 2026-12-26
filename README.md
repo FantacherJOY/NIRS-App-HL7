@@ -76,4 +76,4 @@ Current limitations:
 * The rules are not validated for bedside use.
 * The health link is stored on a public demo server.
 
-The app is for clinicians and not for patients.
+This is a a clinician-facing app
