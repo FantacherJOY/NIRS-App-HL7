@@ -1,11 +1,9 @@
 # NIRS Assessment App
 
-A SMART on FHIR app for clinicians who treat patients with non-invasive respiratory support (NIRS). The clinician signs in, chooses a patient and enters the respiratory values. The app then checks the values against guideline rules from our published NIRS ontology.
+A SMART on FHIR app for clinicians who treat patients with non-invasive respiratory support (NIRS). The clinician signs in, chooses a patient and enters the respiratory values. The app then checks the values against guideline rules from our published NIRS ontology (https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0348199).
 
 * App: https://fantacherjoy.github.io/NIRS-App-HL7/launch.html
 * Repository: https://github.com/FantacherJOY/NIRS-App-HL7
-
-This is a course project with synthetic patients. It is not for clinical use.
 
 ## Launch instructions
 
@@ -17,11 +15,11 @@ The app uses the SMART Health IT R4 sandbox with a provider standalone launch. T
 4. Select **Approve**.
 5. The **Assessment** page opens with the patient's name. This means the launch worked.
 
-To try it, choose **Pneumonia** and enter SpO2 88, respiratory rate 30, FiO2 60 and oxygen flow rate 15. Then select **Build record**. The app recommends high flow nasal cannula (HFNC).
+To try it, choose **Pneumonia** and enter SpO2 88, respiratory rate 30, and oxygen flow rate 12. Then select **Build record**. The app recommends high flow nasal cannula (HFNC).
 
-## About the app
+## Requirement 1: Working app and clear purpose
 
-The app is for ICU clinicians and respiratory therapists. NIRS guidance is spread over many papers, so it is hard to check at the bedside. I used 16 rules from the [NIRS ontology](https://github.com/vsubbian/NIRS-Ontology) so that a clinician can check a patient in one place.
+The app is for ICU clinicians and respiratory therapists. NIRS guidance is spread across many sources and definitions, making it hard to check at the bedside. I used 17 rules from the [NIRS ontology](https://github.com/vsubbian/NIRS-Ontology) so that a clinician can check a patient in one place.
 
 The starter app shows patients their own health summary. I changed it for clinicians and added:
 
@@ -30,20 +28,20 @@ The starter app shows patients their own health summary. I changed it for clinic
 * A page that shows which rules apply and why
 * A respiratory record that can be shared through a SMART Health Link
 
-## FHIR data
+## Requirement 2: FHIR data retrieval and use
 
 Each request uses the ID of the patient chosen at sign-in. The requests are in `index.html`.
 
 | Request | Use |
 | --- | --- |
 | `GET Patient/{id}` | Name, gender, birth date and age |
-| `GET Observation?patient={id}&code=...` | Respiratory values, blood pressure and heart rate |
+| `GET Observation?patient={id}&code=...` | Respiratory values |
 | `GET Condition?patient={id}` | Conditions named in the rules |
 | `GET Procedure?patient={id}` | Earlier respiratory procedures |
 
 Observation, Condition and Procedure point to the patient through `subject`. **Build record** makes new FHIR resources in the browser for the therapy, the indication and the values entered.
 
-## SMART sign-in and settings
+## Requirement 3: SMART workflow and settings
 
 The app uses `fhirclient` 3.0.1.
 
@@ -52,28 +50,26 @@ The app uses `fhirclient` 3.0.1.
 | Launch type | Provider standalone. The app starts at `launch.html` and the clinician chooses the patient during sign-in. |
 | FHIR server (iss) | `https://launch.smarthealthit.org/v/r4/sim/.../fhir`. The library reads `/.well-known/smart-configuration` there to find the sign-in addresses. |
 | Client ID | `my_web_app`. It is a public name for the app. It is not a secret or an access token. |
-| Scopes | `launch/patient` lets the clinician choose a patient. `openid fhirUser` identifies the user, but the app does not show this yet. `patient/Patient.read`, `patient/Observation.read`, `patient/Condition.read` and `patient/Procedure.read` give read access. |
-| Redirect URI | `index.html`. The browser returns here after sign-in. It must match the registered address. |
+| Scopes | `launch/patient` lets the clinician choose a patient. `patient/Patient.read`, `patient/Observation.read`, `patient/Condition.read` and `patient/Procedure.read` give read access. |
+| Redirect URI | `index.html`. The browser returns here after sign-in.|
 
 `FHIR.oauth2.authorize()` in `launch.html` sends the browser to the sandbox. After approval, the browser returns with a code. `FHIR.oauth2.ready()` in `index.html` exchanges the code for an access token, and each FHIR request uses this token. The library protects the exchange with PKCE.
 
-The server may grant fewer scopes. For example, without Procedure access, only that section shows an error.
+## Requirement 4: Accurate and understandable information
 
-## Missing information
+A missing value shows "Not recorded" and an empty list shows "None recorded". This means the sandbox returned nothing. It does not mean that the patient has no condition. If a search for observations, conditions or procedures fails, that section shows an error and the rest of the page still works.
 
-A missing value shows "Not recorded" and an empty list shows "None recorded". This means the sandbox returned nothing. It does not mean that the patient has no condition.
+If a rule needs a value, the app names it and does not guess. If two rules disagree, the app shows both, and the clinician decides which rule to follow.
 
-If a rule needs a value, the app names it and does not guess. Two rules can also disagree. The app then shows both and the clinician decides.
+## Requirement 5: Responsible development
 
-## Data, privacy and limitations
-
-All data comes from the sandbox and is synthetic. There are no passwords, tokens or client secrets in this repository. The access token stays in the browser session and signing out clears it.
+All data comes from the sandbox and is synthetic. The app only reads this data and does not change it. There are no passwords, tokens or client secrets in this repository. The access token stays in the browser session and signing out clears it.
 
 Current limitations:
 
-* The record is not saved to the server and is lost on reload.
-* The sandbox has little respiratory data, so many values must be typed.
-* The rules are not validated for bedside use.
-* The health link is stored on a public demo server.
+* There are only 17 rules included here. So, it does not encompass all the NIRS assessment rules.
+* The rules are not validated for bedside use yet.
 
-This is a a clinician-facing app
+## Requirement 6: Not applicable
+
+This is a clinician-facing app.
