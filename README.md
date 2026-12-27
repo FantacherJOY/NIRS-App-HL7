@@ -1,6 +1,6 @@
 # NIRS Assessment App
 
-A SMART on FHIR app for clinicians who treat patients with non-invasive respiratory support (NIRS). The clinician signs in, chooses a patient and enters the respiratory values. The app then checks the values against guideline rules from our published NIRS ontology (https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0348199).
+A SMART on FHIR app for clinicians who treat patients with non-invasive respiratory support (NIRS). The clinician signs in, chooses a patient and enters the respiratory values. The app then checks the values against guideline rules from our published [NIRS ontology](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0348199).
 
 * App: https://fantacherjoy.github.io/NIRS-App-HL7/launch.html
 * Repository: https://github.com/FantacherJOY/NIRS-App-HL7
@@ -19,7 +19,7 @@ To try it, choose **Pneumonia** and enter SpO2 88, respiratory rate 30, and oxyg
 
 ## Requirement 1: Working app and clear purpose
 
-The app is for ICU clinicians and respiratory therapists. NIRS guidance is spread across many sources and definitions, making it hard to check at the bedside. I used 17 rules from the [NIRS ontology](https://github.com/vsubbian/NIRS-Ontology) so that a clinician can check a patient in one place.
+The app is for ICU clinicians and respiratory therapists. NIRS guidance is spread across many sources and definitions, making it hard to check at the bedside. I used 16 rules from the [NIRS ontology](https://github.com/vsubbian/NIRS-Ontology) so that a clinician can check a patient in one place.
 
 The starter app shows patients their own health summary. I changed it for clinicians and added:
 
@@ -50,8 +50,8 @@ The app uses `fhirclient` 3.0.1.
 | Launch type | Provider standalone. The app starts at `launch.html` and the clinician chooses the patient during sign-in. |
 | FHIR server (iss) | `https://launch.smarthealthit.org/v/r4/sim/.../fhir`. The library reads `/.well-known/smart-configuration` there to find the sign-in addresses. |
 | Client ID | `my_web_app`. It is a public name for the app. It is not a secret or an access token. |
-| Scopes | `launch/patient` lets the clinician choose a patient. `patient/Patient.read`, `patient/Observation.read`, `patient/Condition.read` and `patient/Procedure.read` give read access. |
-| Redirect URI | `index.html`. The browser returns here after sign-in.|
+| Scopes | `launch/patient` lets the clinician choose a patient. `openid fhirUser` identifies the user, but the app does not show this yet. `patient/Patient.read`, `patient/Observation.read`, `patient/Condition.read` and `patient/Procedure.read` give read access. The server may grant fewer scopes. |
+| Redirect URI | `index.html`. The browser returns here after sign-in. It must match the registered address. |
 
 `FHIR.oauth2.authorize()` in `launch.html` sends the browser to the sandbox. After approval, the browser returns with a code. `FHIR.oauth2.ready()` in `index.html` exchanges the code for an access token, and each FHIR request uses this token. The library protects the exchange with PKCE.
 
