@@ -1,6 +1,7 @@
-# NIRS Assessment App
+# Non-invasive respiratory support (NIRS) Assessment App
+NIRS is becoming an effective strategy for managing patients with acute respiratory failure in the ICU. It includes modalities such as high-flow nasal cannula (HFNC), CPAP, and BiPAP. The right choice depends on the patient's condition and respiratory values, while an unsuitable choice can delay intubation and lead to a worse outcome. However, standard guidelines and definitions for these choices are reported across many sources, making them difficult to apply at the bedside.
 
-A SMART on FHIR app for clinicians who treat patients with non-invasive respiratory support (NIRS). The clinician signs in, chooses a patient and enters the respiratory values. The app then checks the values against guideline rules from our published [NIRS ontology](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0348199).
+The NIRS Assessment App is a SMART on FHIR app that brings this guidance and the patient's data together so that clinicians can assess patients quickly. The clinician signs in, chooses a patient, and enters the respiratory values. The app then checks these values against guideline rules from our published [NIRS ontology](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0348199). When a rule applies, the app shows the recommended therapy or the likely outcome and explains why.
 
 * App: https://fantacherjoy.github.io/NIRS-App-HL7/launch.html
 * Repository: https://github.com/FantacherJOY/NIRS-App-HL7
@@ -15,11 +16,11 @@ The app uses the SMART Health IT R4 sandbox with a provider standalone launch. T
 4. Select **Approve**.
 5. The **Assessment** page opens with the patient's name. This means the launch worked.
 
-To try it, choose **Pneumonia** and enter SpO2 88, respiratory rate 30, and oxygen flow rate 12. Then select **Build record**. The app recommends high flow nasal cannula (HFNC).
+To try it, choose **Pneumonia** from the Indication dropdown list and enter SpO2 88, respiratory rate 30, and oxygen flow rate 12. Then select **Build record**. The app recommends **High flow nasal cannula (HFNC)**.
 
 ## Requirement 1: Working app and clear purpose
 
-The app is for ICU clinicians and respiratory therapists. NIRS guidance is spread across many sources and definitions, making it hard to check at the bedside. I used 16 rules from the [NIRS ontology](https://github.com/vsubbian/NIRS-Ontology) so that a clinician can check a patient in one place.
+The app is for ICU clinicians and respiratory therapists. I used 16 rules from the [NIRS ontology](https://github.com/vsubbian/NIRS-Ontology) so that a clinician can check a patient in one place.
 
 The starter app shows patients their own health summary. I changed it for clinicians and added:
 
