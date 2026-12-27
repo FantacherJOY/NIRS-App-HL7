@@ -67,7 +67,7 @@ All data comes from the sandbox and is synthetic. The app only reads this data a
 
 Current limitations:
 
-* There are only 17 rules included here. So, it does not encompass all the NIRS assessment rules.
+* There are only 16 rules included here. So, it does not encompass all the NIRS assessment rules.
 * The rules are not validated for bedside use yet.
 
 ## Requirement 6: Not applicable
